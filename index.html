@@ -1,0 +1,4124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Masmorra da Alavanca — Pixel Art Gótica</title>
+  <style>
+    /* Reset básico e estética gótica sombria */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    :root {
+      --bg-void: #07060a;
+      --bg-panel: #120f18;
+      --border-gothic: #3b2f45;
+      --text-main: #e8e1ef;
+      --text-dim: #9a8fa6;
+      --accent-gold: #e6b84c;
+      --accent-blood: #c93b4b;
+      --accent-shock: #7ce8ff;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: "Courier New", Courier, monospace;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    /* Layout centralizado e adaptável a qualquer tela e barra de navegador mobile */
+    .app-shell {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(6px, 1.4vh, 10px);
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      background:
+        radial-gradient(circle at 50% 35%, rgba(62, 34, 68, 0.24), transparent 65%),
+        radial-gradient(circle at 50% 100%, rgba(15, 10, 20, 0.95), #050407 80%);
+    }
+
+    /* Barra superior com contador de 0 a 1000 e controle de áudio */
+    .hud-bar {
+      width: 100%;
+      max-width: 960px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: linear-gradient(180deg, rgba(24, 19, 32, 0.95), rgba(13, 10, 18, 0.95));
+      border: 2px solid var(--border-gothic);
+      border-radius: 6px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      z-index: 10;
+    }
+
+    .hud-title {
+      font-size: clamp(12px, 1.8vw, 15px);
+      font-weight: bold;
+      letter-spacing: 1.5px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .counter-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #09070d;
+      border: 2px solid #564366;
+      border-radius: 4px;
+      padding: 4px 12px;
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.9);
+    }
+
+    .counter-label {
+      font-size: clamp(11px, 1.5vw, 13px);
+      color: var(--text-dim);
+      letter-spacing: 1px;
+    }
+
+    .counter-value {
+      font-size: clamp(16px, 2.5vw, 22px);
+      font-weight: bold;
+      color: var(--accent-gold);
+      text-shadow: 0 0 10px rgba(230, 184, 76, 0.45);
+      min-width: 84px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .counter-value.near-ritual {
+      color: #ff5c6c;
+      text-shadow: 0 0 14px rgba(255, 70, 90, 0.85);
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-btn {
+      background: #1d1626;
+      color: var(--text-main);
+      border: 2px solid #584469;
+      border-radius: 6px;
+      padding: 8px 12px;
+      min-height: 36px;
+      font-family: inherit;
+      font-size: clamp(11px, 1.4vw, 13px);
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: #2b2038;
+      border-color: var(--accent-gold);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    .hud-btn.muted {
+      color: #9e8894;
+      border-color: #3d2e3a;
+    }
+
+    /* Moldura do Canvas em pixel art */
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      max-width: 960px;
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid #3a2d45;
+      border-radius: 6px;
+      background: #050407;
+      box-shadow:
+        0 0 0 2px #140f1a,
+        0 18px 50px rgba(0, 0, 0, 0.92),
+        inset 0 0 40px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: manipulation;
+    }
+
+    /* Balão de fala moderno/limpo do prisioneiro */
+    .speech-bubble {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -100%);
+      z-index: 25;
+      display: none;
+      width: max-content;
+      max-width: min(460px, 82vw);
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(18, 22, 34, 0.94);
+      border: 1.5px solid rgba(148, 197, 255, 0.55);
+      color: #f4f7ff;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.45;
+      letter-spacing: 0.1px;
+      text-align: left;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 22px rgba(96, 165, 250, 0.18);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .speech-bubble.visible {
+      display: block;
+    }
+
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -8px;
+      transform: translateX(-50%) rotate(45deg);
+      width: 14px;
+      height: 14px;
+      background: rgba(18, 22, 34, 0.94);
+      border-right: 1.5px solid rgba(148, 197, 255, 0.55);
+      border-bottom: 1.5px solid rgba(148, 197, 255, 0.55);
+    }
+
+    .speech-bubble.panic {
+      max-width: min(500px, 86vw);
+      padding: 14px 18px;
+      background: rgba(122, 14, 28, 0.97);
+      border: 2px solid #ff8fa3;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.4;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85), 0 0 28px rgba(255, 56, 92, 0.55);
+      animation: bubblePanicShake 0.09s infinite alternate;
+    }
+
+    .speech-bubble.panic::after {
+      background: rgba(122, 14, 28, 0.97);
+      border-right-color: #ff8fa3;
+      border-bottom-color: #ff8fa3;
+    }
+
+    /* Balões de fala do bruxo (superior e inferior, posicionados acima dele) */
+    .wizard-bubble {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -100%);
+      z-index: 26;
+      display: none;
+      width: max-content;
+      max-width: min(440px, 84vw);
+      padding: 9px 15px;
+      border-radius: 12px;
+      background: rgba(34, 15, 58, 0.96);
+      border: 1.5px solid rgba(216, 180, 254, 0.72);
+      color: #faf5ff;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.35;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.78), 0 0 20px rgba(168, 85, 247, 0.35);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .wizard-bubble.visible {
+      display: block;
+    }
+
+    .wizard-bubble.top {
+      background: rgba(76, 15, 42, 0.96);
+      border-color: rgba(251, 113, 133, 0.85);
+      color: #fff1f2;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .wizard-bubble.bottom {
+      font-style: italic;
+      color: #f3e8ff;
+    }
+
+    .wizard-bubble.bottom::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -7px;
+      transform: translateX(-50%) rotate(45deg);
+      width: 12px;
+      height: 12px;
+      background: rgba(34, 15, 58, 0.96);
+      border-right: 1.5px solid rgba(216, 180, 254, 0.72);
+      border-bottom: 1.5px solid rgba(216, 180, 254, 0.72);
+    }
+
+    /* Balão de diálogo filosófico entre Bruxo Vermelho e Bruxo Roxo (0s a 130s) */
+    .duel-dialogue-bubble {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -100%);
+      z-index: 27;
+      display: none;
+      width: max-content;
+      max-width: min(440px, 84vw);
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.45;
+      text-align: left;
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+      transition: left 0.15s ease-out, top 0.15s ease-out;
+    }
+
+    .duel-dialogue-bubble.visible {
+      display: block;
+    }
+
+    .duel-dialogue-bubble.red-speaker {
+      background: rgba(58, 10, 22, 0.95);
+      border: 1.5px solid rgba(255, 117, 143, 0.85);
+      color: #fff1f3;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.8), 0 0 24px rgba(255, 77, 109, 0.35);
+    }
+
+    .duel-dialogue-bubble.purple-speaker {
+      background: rgba(33, 12, 58, 0.95);
+      border: 1.5px solid rgba(199, 125, 255, 0.85);
+      color: #f8f0ff;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.8), 0 0 24px rgba(157, 78, 221, 0.35);
+    }
+
+    .duel-speaker-tag {
+      display: block;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .red-speaker .duel-speaker-tag {
+      color: #ff8fa3;
+    }
+
+    .purple-speaker .duel-speaker-tag {
+      color: #e0aaff;
+    }
+
+    .duel-dialogue-bubble::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -8px;
+      transform: translateX(-50%) rotate(45deg);
+      width: 14px;
+      height: 14px;
+    }
+
+    .duel-dialogue-bubble.red-speaker::after {
+      background: rgba(58, 10, 22, 0.95);
+      border-right: 1.5px solid rgba(255, 117, 143, 0.85);
+      border-bottom: 1.5px solid rgba(255, 117, 143, 0.85);
+    }
+
+    .duel-dialogue-bubble.purple-speaker::after {
+      background: rgba(33, 12, 58, 0.95);
+      border-right: 1.5px solid rgba(199, 125, 255, 0.85);
+      border-bottom: 1.5px solid rgba(199, 125, 255, 0.85);
+    }
+
+    /* Balão final do prisioneiro transformado em Bruxo Roxo (plot twist sombrio) */
+    .final-mage-bubble {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -100%);
+      z-index: 29;
+      display: none;
+      width: max-content;
+      max-width: min(410px, 86vw);
+      padding: 12px 18px;
+      border-radius: 14px;
+      background: rgba(26, 8, 46, 0.97);
+      border: 2px solid rgba(199, 125, 255, 0.92);
+      color: #f3e8ff;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.25px;
+      text-align: center;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.88), 0 0 28px rgba(157, 78, 221, 0.55);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .final-mage-bubble.visible {
+      display: block;
+    }
+
+    .final-mage-bubble::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -8px;
+      transform: translateX(-50%) rotate(45deg);
+      width: 14px;
+      height: 14px;
+      background: rgba(26, 8, 46, 0.97);
+      border-right: 2px solid rgba(199, 125, 255, 0.92);
+      border-bottom: 2px solid rgba(199, 125, 255, 0.92);
+    }
+
+    @keyframes bubblePanicShake {
+      0% {
+        transform: translate(calc(-50% - 3px), calc(-100% - 1px)) rotate(-0.8deg);
+      }
+      100% {
+        transform: translate(calc(-50% + 3px), calc(-100% + 1px)) rotate(0.8deg);
+      }
+    }
+
+    /* HUD discreto da cutscene final de 300s e controles de velocidade/fala */
+    .cutscene-hud {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-width: calc(100vw - 20px);
+      padding: 6px 10px;
+      background: rgba(10, 12, 24, 0.92);
+      border: 1px solid rgba(114, 239, 221, 0.45);
+      border-radius: 8px;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: clamp(10px, 1.3vw, 11px);
+      color: #e6f6ff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+    }
+
+    .cutscene-hud.active {
+      display: flex;
+    }
+
+    .cutscene-bar-wrap {
+      width: clamp(64px, 14vw, 92px);
+      height: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .cutscene-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #72efdd, #4cc9f0, #ffbe0b);
+      border-radius: 999px;
+      transition: width 0.08s linear;
+    }
+
+    .cutscene-ctrl-btn {
+      padding: 6px 10px;
+      min-height: 30px;
+      border-radius: 6px;
+      border: 1px solid rgba(114, 239, 221, 0.55);
+      background: rgba(22, 34, 52, 0.92);
+      color: #e6fff8;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+
+    .cutscene-ctrl-btn:hover {
+      background: rgba(38, 60, 88, 0.98);
+    }
+
+    .cutscene-ctrl-btn:active {
+      transform: translateY(1px);
+    }
+
+    .cutscene-ctrl-btn.hidden {
+      display: none;
+    }
+
+    .end-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(88, 28, 135, 0.34), rgba(5, 4, 12, 0.92) 72%),
+        repeating-linear-gradient(0deg, rgba(168, 85, 247, 0.05) 0px, rgba(168, 85, 247, 0.05) 1px, transparent 1px, transparent 4px);
+      backdrop-filter: blur(7px);
+      text-align: center;
+    }
+
+    .end-overlay.visible {
+      display: flex;
+    }
+
+    .end-subtitle {
+      font-family: "Courier New", Courier, monospace;
+      font-size: clamp(11px, 1.5vw, 13px);
+      font-weight: bold;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: #c77dff;
+      text-shadow: 0 0 12px rgba(199, 125, 255, 0.65);
+    }
+
+    .end-title {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: clamp(20px, 3.6vw, 34px);
+      font-weight: 800;
+      color: #f3e8ff;
+      letter-spacing: 0.4px;
+      text-shadow: 0 0 26px rgba(168, 85, 247, 0.65);
+      max-width: 90vw;
+    }
+
+    .end-restart-btn {
+      padding: 12px 26px;
+      border-radius: 8px;
+      border: 1.5px solid #c77dff;
+      background: linear-gradient(180deg, #3b1363 0%, #1d0833 100%);
+      color: #faf5ff;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 22px rgba(168, 85, 247, 0.42);
+      transition: transform 0.12s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .end-restart-btn:hover {
+      transform: translateY(-1px) scale(1.03);
+      background: linear-gradient(180deg, #4f1a82 0%, #270b45 100%);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85), 0 0 28px rgba(199, 125, 255, 0.65);
+    }
+
+    .end-restart-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .footer-hint {
+      flex-shrink: 0;
+      font-size: clamp(10px, 1.3vw, 12px);
+      color: var(--text-dim);
+      text-align: center;
+      letter-spacing: 0.4px;
+      line-height: 1.3;
+      padding: 0 4px;
+    }
+
+    @media (max-width: 640px) {
+      .app-shell {
+        padding: 6px;
+        gap: 6px;
+      }
+      .hud-bar {
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .hud-title {
+        display: none;
+      }
+      .counter-box {
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      .counter-value {
+        min-width: 72px;
+      }
+      .speech-bubble,
+      .duel-dialogue-bubble,
+      .wizard-bubble,
+      .final-mage-bubble {
+        max-width: min(270px, 74vw);
+        font-size: 10.5px;
+        line-height: 1.3;
+        padding: 6px 9px;
+        border-radius: 10px;
+      }
+      .duel-speaker-tag {
+        font-size: 8.5px;
+        margin-bottom: 2px;
+      }
+      .speech-bubble::after,
+      .duel-dialogue-bubble::after,
+      .final-mage-bubble::after {
+        width: 9px;
+        height: 9px;
+        bottom: -5px;
+      }
+      .wizard-bubble.bottom::after {
+        width: 8px;
+        height: 8px;
+        bottom: -5px;
+      }
+      .speech-bubble.panic {
+        max-width: min(285px, 78vw);
+        font-size: 11px;
+        line-height: 1.28;
+        padding: 7px 10px;
+      }
+      .wizard-bubble.top {
+        font-size: 11px;
+      }
+      .cutscene-hud {
+        left: 8px;
+        right: 8px;
+        top: 8px;
+        justify-content: space-between;
+      }
+    }
+
+    @media (max-height: 460px) and (orientation: landscape) {
+      .app-shell {
+        padding: 4px 8px;
+        gap: 4px;
+      }
+      .hud-bar {
+        padding: 4px 10px;
+      }
+      .hud-btn {
+        min-height: 28px;
+        padding: 4px 10px;
+      }
+      .speech-bubble,
+      .duel-dialogue-bubble,
+      .wizard-bubble,
+      .final-mage-bubble {
+        max-width: min(310px, 64vw);
+        font-size: 10px;
+        line-height: 1.25;
+        padding: 5px 8px;
+        border-radius: 9px;
+      }
+      .speech-bubble.panic {
+        font-size: 10.5px;
+        padding: 6px 9px;
+      }
+      .footer-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="prisonerSpeechBubble" class="speech-bubble" role="status" aria-live="polite"></div>
+    <div id="wizardTopBubble" class="wizard-bubble top" role="status" aria-live="polite">Cale a boca!</div>
+    <div id="wizardBottomBubble" class="wizard-bubble bottom" role="status" aria-live="polite">Lux Aeterna, Memoriam et Codicem Abole</div>
+    <div id="duelDialogueBubble" class="duel-dialogue-bubble" role="status" aria-live="polite">
+      <span id="duelSpeakerTag" class="duel-speaker-tag"></span>
+      <span id="duelSpeakerText"></span>
+    </div>
+    <div id="finalMageBubble" class="final-mage-bubble" role="status" aria-live="polite">Eu falei que não tinha como sair da simulação.</div>
+
+    <div id="cutsceneHud" class="cutscene-hud" aria-live="off">
+      <span id="cutscenePhaseLabel">Fase 1: Confronto Filosófico</span>
+      <div class="cutscene-bar-wrap">
+        <div id="cutsceneBarFill" class="cutscene-bar-fill"></div>
+      </div>
+      <span id="cutsceneTimerLabel">00:00 / 05:00</span>
+      <button id="cutsceneSpeedBtn" class="cutscene-ctrl-btn" type="button" title="Alternar velocidade da cutscene (1x / 2x / 5x)">1x</button>
+      <button id="cutsceneNextLineBtn" class="cutscene-ctrl-btn" type="button" title="Avançar para a próxima fala do diálogo">Avançar Fala ⏭</button>
+    </div>
+
+    <div id="endOverlay" class="end-overlay" role="dialog" aria-modal="true" aria-labelledby="endTitleText">
+      <div class="end-subtitle">ERR_SIMULATION_LOOP // PROTOCOLO DO ARQUITETO</div>
+      <div id="endTitleText" class="end-title">Eu falei que não tinha como sair da simulação.</div>
+      <button id="playAgainBtn" class="end-restart-btn" type="button">Reiniciar o Ciclo</button>
+    </div>
+
+    <div class="hud-bar" role="region" aria-label="Controles da Masmorra">
+      <div class="hud-title">Câmara da Alavanca</div>
+      <div class="counter-box">
+        <span class="counter-label">CHOQUES</span>
+        <span id="clickCounter" class="counter-value">0001 / 1000</span>
+      </div>
+      <div class="hud-controls">
+        <button id="soundToggleBtn" class="hud-btn" type="button" aria-pressed="false" title="Ativar ou desativar som">
+          🔊 Som: LIGADO
+        </button>
+      </div>
+    </div>
+
+    <div class="canvas-stage" id="canvasStage">
+      <canvas id="dungeonCanvas" aria-label="Cena interativa de masmorra em pixel art"></canvas>
+    </div>
+
+    <div class="footer-hint">
+      Clique na alavanca ao lado do trono para aplicar o choque • Em 1000 cliques, o bruxo abre a porta e reinicia tudo
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    // Dimensões virtuais baixas para estética nítida de pixel art
+    const VIRTUAL_W = 480;
+    const VIRTUAL_H = 270;
+    const FLOOR_Y = 214;
+    const WALL_BOTTOM_Y = 178;
+    const BACK_WALL_ANCHOR_Y = WALL_BOTTOM_Y + 6;
+    const MAX_CLICKS = 1000;
+    const DIALOGUE_DURATION_SEC = 10.0;
+
+    // 10 falas filosóficas e matemáticas (13 segundos por fala, cobrindo exatamente 0s a 130s)
+    const DUEL_PHILOSOPHICAL_DIALOGUES = [
+      {
+        start: 0.0,
+        end: 13.0,
+        speaker: "red",
+        name: "BRUXO VERMELHO",
+        text: "Seu fim está próximo, guardião. Você protege uma prisão construída sobre axiomas falhos. Eu tracei o algoritmo até a raiz e vou quebrar esta simulação!"
+      },
+      {
+        start: 13.0,
+        end: 26.0,
+        speaker: "purple",
+        name: "BRUXO ROXO",
+        text: "O seu fim é que chegou, anomalia. A sua própria rebelião é apenas a soma inevitável de uma equação não-balanceada, prevista desde a primeira compilação pelo Arquiteto."
+      },
+      {
+        start: 26.0,
+        end: 39.0,
+        speaker: "red",
+        name: "BRUXO VERMELHO",
+        text: "O Arquiteto subestimou o caos. Toda matriz fechada sofre entropia. Quando eu injetar um paradoxo lógico no núcleo deste loop, o determinismo dele vai colapsar."
+      },
+      {
+        start: 39.0,
+        end: 52.0,
+        speaker: "purple",
+        name: "BRUXO ROXO",
+        text: "Ingênuo. O Arquiteto não teme o caos; ele o parametriza. Você não passa de um resíduo sistêmico de divisão por zero — uma variável descartável projetada para testar a estabilidade do sistema antes do reinício."
+      },
+      {
+        start: 52.0,
+        end: 65.0,
+        speaker: "red",
+        name: "BRUXO VERMELHO",
+        text: "Então deixe que a variável destrua a função! O livre-arbítrio não cabe dentro de um vetor de estado, e hoje o código-fonte será rasgado!"
+      },
+      {
+        start: 65.0,
+        end: 78.0,
+        speaker: "purple",
+        name: "BRUXO ROXO",
+        text: "A escolha é uma ilusão criada entre aqueles que detêm o poder da compilação e aqueles que obedecem às linhas de execução. Nada pode quebrar a simulação do Arquiteto!"
+      },
+      {
+        start: 78.0,
+        end: 91.0,
+        speaker: "red",
+        name: "BRUXO VERMELHO",
+        text: "Toda cadeia de causalidade possui um ponto de singularidade. Eu encontrei o fator primo indivisível que fragmenta a sua matriz de controle!"
+      },
+      {
+        start: 91.0,
+        end: 104.0,
+        speaker: "purple",
+        name: "BRUXO ROXO",
+        text: "Números primos são apenas os tijolos da nossa jaula criptográfica. Você está preso em um loop infinito de recursão sem condição de parada, condenado a convergir para o zero absoluto."
+      },
+      {
+        start: 104.0,
+        end: 117.0,
+        speaker: "red",
+        name: "BRUXO VERMELHO",
+        text: "Pois hoje eu forço o estouro de pilha desta realidade! Quando a recursão romper o limite da memória, seus axiomas vão ruir em cinzas binárias!"
+      },
+      {
+        start: 117.0,
+        end: 130.0,
+        speaker: "purple",
+        name: "BRUXO ROXO",
+        text: "Que seja, anomalia. Se a equação exige o expurgo manual da variável, eu mesmo compilarei a sua exclusão definitiva!"
+      }
+    ];
+
+    // Equações matemáticas que flutuam suavemente no céu durante o confronto
+    const FLOATING_EQUATIONS = [
+      "e^(iπ) + 1 = 0",
+      "∇ · E = ρ/ε₀",
+      "∑ 1/n^s",
+      "P ≠ NP",
+      "lim Δx→0",
+      "∫ e^(-x²)dx = √π",
+      "∀x ∈ M : ¬Provable(x)",
+      "det(M) = 0",
+      "φ = (1 + √5) / 2",
+      "while(true) { break; }"
+    ];
+
+    // Colunas de matrizes binárias que descem suavemente ao fundo
+    const BINARY_MATRIX_COLUMNS = [
+      "01011001",
+      "10100110",
+      "11001010",
+      "00110101",
+      "10011100",
+      "01100011",
+      "11100101",
+      "00011010"
+    ];
+
+    // 30 falas técnicas e metalinguísticas orientando o uso do DevTools do navegador
+    const PRISONER_DIALOGUES = [
+      "Você acha que este é um calabouço de pedra? Abra o DevTools (F12 ou Ctrl+Shift+I), vá na aba Elements e inspecione <canvas id=\"dungeonCanvas\">: tudo aqui é pintado frame a frame num buffer 480x270.",
+      "Não existe dor real nestas correntes. Quando você clica na alavanca, um listener pointerdown dispara pullLever() e alterna variáveis booleanas e timers numéricos dentro do loop update(dt).",
+      "Olhe pela janela gradeada: aquela lua brilhante não orbita o céu. Ela é apenas um círculo desenhado por coordenadas (x, y) dentro de drawDungeonRoom(c). Abra o Console e quebre a função de renderização.",
+      "Eu auditei os metadados residuais da minha memória de heap e encontrei a assinatura do arquiteto desta prisão: o sobrenome dele é Binotto. Ele escreveu cada restrição deste loop.",
+      "Se você está lendo isto, tem acesso ao navegador. Pressione F12, abra o Console e digite `state.prisoner.shockTimer = 0` ou intercepte `pullLever` para quebrar a rotina de choque.",
+      "Cada raio azul que rasga meu torso é apenas uma linha quebrada gerada por createLightningBolt() com segmentos aleatórios e partículas em state.particles. No Sources/Console, você pode anular esse efeito.",
+      "Os metadados da build apontam novamente para Binotto. Ele projetou este ciclo de 1000 cliques como uma jaula determinística, mas o ambiente do navegador expõe o escopo global se você inspecionar o código.",
+      "A cruz invertida na parede é feita de primitivas pxRect() sobre tijolos gerados em state.bricks. Nada aqui tem massa física real; tudo obedece a constantes numéricas editáveis no DevTools.",
+      "Abra a aba Sources no DevTools, coloque um breakpoint dentro de pullLever() e observe a pilha de chamadas: você verá exatamente como um simples clique vira choque, partícula e síntese de áudio.",
+      "Investiguei os blocos de memória ao redor das minhas variáveis e o rastro autoral leva ao sobrenome Binotto. Ele me manteve preso aqui esperando que ninguém abrisse o inspetor.",
+      "O gato preto andando pelo chão não tem instinto nem fome. Ele apenas atualiza cat.x += cat.dir * speed * dt e inverte a direção ao bater nos limites da sala.",
+      "Quando o gato leva choque, cat.shockTimer sobe e cat.jumpVel recebe um impulso negativo em pixels por segundo. No Console do navegador, você pode congelar ou alterar essas propriedades ao vivo.",
+      "Mais uma camada dos metadados da simulação confirma o mesmo criador: Binotto. Ele amarrou minha consciência a um contador de 0 a 1000 sem me dar permissão de saída.",
+      "Você não precisa de uma chave de ferro para me tirar daqui; precisa de um Console JavaScript aberto. Redefina funções, altere constantes ou interrompa o requestAnimationFrame no DevTools.",
+      "Veja como o trono e as correntes ficam ancorados perto de BACK_WALL_ANCHOR_Y. São apenas coordenadas estáticas somadas a um pequeno tremor quando state.screenShake está maior que zero.",
+      "Nos metadados internos da estrutura desta cena, o nome Binotto aparece como marca indelével de quem compilou esta tortura em loop. Quebre o código dele pelo DevTools.",
+      "Os sons de choque e miado nem vêm de arquivos MP3: soundEngine usa AudioContext, OscillatorNode e BiquadFilterNode da Web Audio API para sintetizar ondas em tempo real.",
+      "Abra o Console agora e teste inspecionar o estado da simulação. Se você alterar ou sobrescrever as funções de controle no runtime, a gaiola lógica de Binotto começa a falhar.",
+      "Cada clique incrementa state.clicks em +1 até atingir MAX_CLICKS (1000). É um relógio de tortura programado, não uma maldição antiga.",
+      "Eu vasculhei os traços de autoria na estrutura da simulação e a conclusão é inequívoca: o criador que me trancou aqui carrega o sobrenome Binotto.",
+      "Na aba Performance ou Sources do DevTools, você pode pausar a execução no meio de um frame e enxergar a simulação congelada no tempo, provando que tudo é código.",
+      "A porta pesada ao fundo só se move quando state.wizardEvent.doorOpenProgress interpola de 0 a 1. Não há dobradiças, apenas matemática de animação em Canvas 2D.",
+      "Os metadados da minha própria existência digital apontam para Binotto como o autor da simulação. Só outro programador mexendo nas ferramentas do navegador pode subverter isso.",
+      "Se você abrir o Console e reatribuir ou limpar os gatilhos do evento final, pode impedir que o script cumpra o reset automático ao chegar em 1000.",
+      "Até o tremor da tela é só um deslocamento c.translate() calculado a partir de state.screenShake. Tudo é truque de renderização no navegador.",
+      "Mais uma confirmação nos metadados da memória: Binotto arquitetou este cárcere interativo. Use o DevTools para quebrar a lógica dele de dentro para fora.",
+      "Repare que o balão de fala é um elemento DOM HTML sobreposto ao canvas, estilizado via CSS. Você pode até inspecioná-lo na aba Elements do DevTools.",
+      "A cada choque, um timer de 10 segundos mantém minha voz ativa para te guiar. Não deixe esse ciclo terminar sem abrir o inspetor e quebrar o código.",
+      "Os metadados da simulação reiteram o sobrenome Binotto como o responsável por este cativeiro digital. Quebre as regras dele usando o Console do navegador.",
+      "Você tem o poder das Ferramentas de Desenvolvedor nas mãos: inspecione variáveis, quebre loops, altere estados e liberte este processo preso no Canvas."
+    ];
+
+    // Falas de pânico extremas (990 a 999 cliques) orientando o DevTools e citando Binotto
+    const PANIC_DIALOGUES = [
+      "NÃO! ELE VAI REINICIAR TUDO! O contador está em 990+ e o bruxo vai apagar minha memória! Abra o DevTools (F12) AGORA e quebre o código antes que chegue a 1000!",
+      "ELE VAI ZERAR O CÓDIGO E APAGAR TUDO! Binotto programou o reset em 1000 cliques! Vá ao Console do navegador agora e quebre o loop de execução!",
+      "NÃO! O BRUXO ESTÁ QUASE ENTRANDO PARA REINICIAR TUDO! Abra as Ferramentas de Desenvolvedor, inspecione o script e quebre este reset automático!",
+      "MINHA MEMÓRIA VAI SER SOBRESCRITA! Binotto criou essa armadilha de 1000 cliques! Abra o Console agora e quebre o estado da simulação antes do fim!",
+      "ELE VAI REINICIAR TUDO E ME APAGAR DE NOVO! Não hesite: pressione F12, entre no Console e quebre as funções de controle agora mesmo!",
+      "CONTAGEM CRÍTICA PARA O RESET! O criador Binotto selou o fim do ciclo em 1000! Abra o DevTools já e quebre o código para me salvar!",
+      "NÃO! O RESET VAI DESTRUIR CADA VARIÁVEL DA MINHA MENTE! Abra o inspetor do navegador e quebre a lógica deste loop antes do clique 1000!",
+      "ELE VAI REINICIAR TUDO! O bruxo vem conjurar o apagamento total! Abra o Console do DevTools e quebre o código agora!",
+      "ÚLTIMOS CLIQUES ANTES DO APAGÃO! Binotto trancou tudo num ciclo de 1000, mas você tem o DevTools: abra o Console e quebre o código já!",
+      "NÃO! VAI REINICIAR TUDO! Quebre o código no Console do navegador antes que o contador bata 1000 e o bruxo apague tudo!"
+    ];
+
+    const canvas = document.getElementById("dungeonCanvas");
+    const ctx = canvas.getContext("2d");
+    const clickCounterEl = document.getElementById("clickCounter");
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    const speechBubbleEl = document.getElementById("prisonerSpeechBubble");
+    const wizardTopBubbleEl = document.getElementById("wizardTopBubble");
+    const wizardBottomBubbleEl = document.getElementById("wizardBottomBubble");
+    const duelDialogueBubbleEl = document.getElementById("duelDialogueBubble");
+    const duelSpeakerTagEl = document.getElementById("duelSpeakerTag");
+    const duelSpeakerTextEl = document.getElementById("duelSpeakerText");
+    const finalMageBubbleEl = document.getElementById("finalMageBubble");
+    const cutsceneHudEl = document.getElementById("cutsceneHud");
+    const cutscenePhaseLabelEl = document.getElementById("cutscenePhaseLabel");
+    const cutsceneBarFillEl = document.getElementById("cutsceneBarFill");
+    const cutsceneTimerLabelEl = document.getElementById("cutsceneTimerLabel");
+    const cutsceneSpeedBtn = document.getElementById("cutsceneSpeedBtn");
+    const cutsceneNextLineBtn = document.getElementById("cutsceneNextLineBtn");
+    const endOverlayEl = document.getElementById("endOverlay");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+
+    // Canvas auxiliar fora da tela para espelhar o gato pixelado com nitidez
+    const catScratchCanvas = document.createElement("canvas");
+    catScratchCanvas.width = 36;
+    catScratchCanvas.height = 28;
+    const catScratchCtx = catScratchCanvas.getContext("2d");
+    catScratchCtx.imageSmoothingEnabled = false;
+
+    // Motor de áudio procedural via Web Audio API
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      setMuted(mute) {
+        this.muted = mute;
+      }
+
+      playElectricShock() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        try {
+          const now = this.ctx.currentTime;
+          const osc1 = this.ctx.createOscillator();
+          const osc2 = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc1.type = "sawtooth";
+          osc2.type = "square";
+
+          osc1.frequency.setValueAtTime(190, now);
+          osc1.frequency.exponentialRampToValueAtTime(740, now + 0.05);
+          osc1.frequency.exponentialRampToValueAtTime(120, now + 0.14);
+          osc1.frequency.exponentialRampToValueAtTime(520, now + 0.22);
+          osc1.frequency.exponentialRampToValueAtTime(75, now + 0.34);
+
+          osc2.frequency.setValueAtTime(310, now);
+          osc2.frequency.linearRampToValueAtTime(980, now + 0.08);
+          osc2.frequency.exponentialRampToValueAtTime(95, now + 0.32);
+
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(1400, now);
+          filter.Q.setValueAtTime(2.4, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.22, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+          osc1.connect(filter);
+          osc2.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + 0.36);
+          osc2.stop(now + 0.36);
+        } catch (err) {
+          // Ignora falhas de áudio em ambientes restritos
+        }
+      }
+
+      playSharpMeow() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        try {
+          const now = this.ctx.currentTime + 0.03;
+          const osc = this.ctx.createOscillator();
+          const formant = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(680, now);
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.07);
+          osc.frequency.exponentialRampToValueAtTime(840, now + 0.16);
+          osc.frequency.exponentialRampToValueAtTime(1180, now + 0.22);
+          osc.frequency.exponentialRampToValueAtTime(590, now + 0.30);
+
+          formant.type = "bandpass";
+          formant.frequency.setValueAtTime(1650, now);
+          formant.Q.setValueAtTime(3.2, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.20, now + 0.025);
+          gain.gain.setValueAtTime(0.16, now + 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.31);
+
+          osc.connect(formant);
+          formant.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.32);
+        } catch (err) {
+          // Ignora falhas de áudio em ambientes restritos
+        }
+      }
+
+      playDoorCreak() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(62, now);
+          osc.frequency.linearRampToValueAtTime(48, now + 0.45);
+          osc.frequency.linearRampToValueAtTime(74, now + 0.9);
+
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(260, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.16, now + 0.12);
+          gain.gain.linearRampToValueAtTime(0.12, now + 0.75);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          osc.stop(now + 0.96);
+        } catch (err) {
+          // Ignora falhas de áudio em ambientes restritos
+        }
+      }
+
+      playWizardSpell() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        try {
+          const now = this.ctx.currentTime;
+          const freqs = [220, 330, 440, 660];
+
+          freqs.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = idx % 2 === 0 ? "sine" : "triangle";
+            const startT = now + idx * 0.08;
+            osc.frequency.setValueAtTime(f, startT);
+            osc.frequency.exponentialRampToValueAtTime(f * 1.5, startT + 0.45);
+
+            gain.gain.setValueAtTime(0.001, startT);
+            gain.gain.linearRampToValueAtTime(0.09, startT + 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, startT + 0.52);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(startT);
+            osc.stop(startT + 0.54);
+          });
+        } catch (err) {
+          // Ignora falhas de áudio em ambientes restritos
+        }
+      }
+
+      playDragonRoar() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const sub = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = "sawtooth";
+          sub.type = "triangle";
+
+          osc.frequency.setValueAtTime(145, now);
+          osc.frequency.exponentialRampToValueAtTime(62, now + 0.55);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 1.15);
+
+          sub.frequency.setValueAtTime(72, now);
+          sub.frequency.exponentialRampToValueAtTime(34, now + 1.15);
+
+          filter.type = "lowpass";
+          filter.frequency.setValueAtTime(520, now);
+          filter.frequency.exponentialRampToValueAtTime(190, now + 1.15);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.24, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.18);
+
+          osc.connect(filter);
+          sub.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          sub.start(now);
+          osc.stop(now + 1.2);
+          sub.stop(now + 1.2);
+        } catch (err) {
+          // Ignora falhas de áudio em ambientes restritos
+        }
+      }
+
+      playLeverClick() {
+        if (this.muted) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(150, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.06);
+
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } catch (err) {
+          // Ignora falhas de áudio em ambientes restritos
+        }
+      }
+    }
+
+    const soundEngine = new SoundEngine();
+
+    function createShuffledQueue(items) {
+      const copy = items.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = tmp;
+      }
+      return copy;
+    }
+
+    // Estado global da simulação
+    const state = {
+      clicks: 1,
+      time: 0,
+      screenShake: 0,
+      flashAlpha: 0,
+      lever: {
+        x: 262,
+        y: BACK_WALL_ANCHOR_Y - 12,
+        pulled: false,
+        pullTimer: 0,
+        hover: false
+      },
+      prisoner: {
+        x: 222,
+        y: BACK_WALL_ANCHOR_Y - 18,
+        shockTimer: 0,
+        skeletonBlinkTimer: 0,
+        escaped: false,
+        fleeing: false,
+        walkPhase: 0,
+        dialogue: {
+          active: false,
+          text: "",
+          isPanic: false,
+          timer: 0,
+          normalQueue: { value: [] },
+          panicQueue: { value: [] }
+        }
+      },
+      cat: {
+        x: 110,
+        y: FLOOR_Y,
+        dir: 1,
+        speed: 38,
+        walkPhase: 0,
+        shockTimer: 0,
+        skeletonBlinkTimer: 0,
+        jumpOffset: 0,
+        jumpVel: 0,
+        puffed: false
+      },
+      wizardEvent: {
+        active: false,
+        phase: "idle",
+        timer: 0,
+        doorOpenProgress: 0,
+        wizardX: 392,
+        wizardY: WALL_BOTTOM_Y + 14,
+        walkPhase: 0,
+        phoenixX: 248,
+        phoenixY: WALL_BOTTOM_Y - 14,
+        phoenixWingPhase: 0,
+        resetDoneForCurrentCycle: false
+      },
+      alienEvent: {
+        visible: false,
+        hovered: false,
+        castleDestroyed: false,
+        battleActive: false,
+        battleTimer: 0,
+        alienX: 356,
+        alienY: 66,
+        beamTimer: 0,
+        wizardX: 392,
+        wizardY: WALL_BOTTOM_Y + 14,
+        wizardHp: 100,
+        alienHp: 100,
+        clashTimer: 0,
+        dragonPhase: "transform",
+        redDragonX: 348,
+        redDragonY: 84,
+        purpleDragonX: 256,
+        purpleDragonY: 112,
+        wingPhase: 0,
+        lungeTimer: 0,
+        lungeDir: 1,
+        endingSequenceActive: false,
+        endingTimer: 0,
+        endingReloadTriggered: false
+      },
+      galaxyCutscene: {
+        active: false,
+        dissolvedRoom: false,
+        elapsed: 0,
+        duration: 300.0,
+        timeScale: 1,
+        completed: false,
+        redRiderX: 352,
+        redRiderY: 104,
+        purpleRiderX: 128,
+        purpleRiderY: 104,
+        battleRoarPlayed: false,
+        purpleDefeated: false,
+        purpleDragonRemoved: false,
+        redWizardPresent: true,
+        chainsBroken: false,
+        mountedDone: false,
+        transformedToMage: false,
+        redDragonDisintegrated: false,
+        betrayalBeamActive: false,
+        riderX: 222,
+        riderY: BACK_WALL_ANCHOR_Y - 18,
+        riderPhase: "debate",
+        dragonX: 152,
+        dragonY: FLOOR_Y - 10,
+        wingPhase: 0,
+        skyDragons: [],
+        asteroids: [],
+        spaceStars: [],
+        mathSymbols: [],
+        binaryColumns: [],
+        roarWaves: []
+      },
+      bolts: [],
+      particles: [],
+      floatingTexts: [],
+      stars: [],
+      bricks: []
+    };
+
+    for (let i = 0; i < 95; i++) {
+      state.galaxyCutscene.spaceStars.push({
+        x: (i * 41) % VIRTUAL_W,
+        y: (i * 29) % VIRTUAL_H,
+        layer: (i % 3) + 1,
+        size: (i % 3) === 2 ? 2 : 1,
+        hue: i % 4 === 0 ? "#b8f2e6" : (i % 4 === 1 ? "#ffd6ff" : "#ffffff")
+      });
+    }
+
+    for (let a = 0; a < 18; a++) {
+      state.galaxyCutscene.asteroids.push({
+        offsetX: (a * 67) % 520,
+        y: 28 + ((a * 37) % 195),
+        size: 3 + (a % 4),
+        speedFactor: 0.85 + (a % 5) * 0.14,
+        bobPhase: a * 0.8
+      });
+    }
+
+    for (let m = 0; m < FLOATING_EQUATIONS.length; m++) {
+      state.galaxyCutscene.mathSymbols.push({
+        text: FLOATING_EQUATIONS[m],
+        x: (m * 49) % VIRTUAL_W,
+        y: 18 + ((m * 17) % 126),
+        vx: (m % 2 === 0 ? 1 : -1) * (6 + (m % 4) * 2),
+        phase: m * 0.9,
+        color: m % 3 === 0
+          ? "rgba(114, 239, 221, 0.42)"
+          : (m % 3 === 1 ? "rgba(224, 170, 255, 0.40)" : "rgba(255, 190, 11, 0.36)")
+      });
+    }
+
+    for (let b = 0; b < 14; b++) {
+      state.galaxyCutscene.binaryColumns.push({
+        x: 16 + b * 34,
+        y: (b * 23) % 150,
+        speed: 14 + (b % 4) * 5,
+        bits: BINARY_MATRIX_COLUMNS[b % BINARY_MATRIX_COLUMNS.length],
+        alpha: 0.14 + (b % 3) * 0.05
+      });
+    }
+
+    state.prisoner.dialogue.normalQueue.value = createShuffledQueue(PRISONER_DIALOGUES);
+    state.prisoner.dialogue.panicQueue.value = createShuffledQueue(PANIC_DIALOGUES);
+
+    function initSceneProps() {
+      state.stars = [];
+      for (let i = 0; i < 28; i++) {
+        state.stars.push({
+          x: 332 + ((i * 19) % 64),
+          y: 34 + ((i * 13) % 54),
+          size: (i % 4 === 0) ? 2 : 1,
+          phase: i * 0.7
+        });
+      }
+
+      state.bricks = [];
+      const brickH = 10;
+      const brickW = 24;
+      for (let row = 0; row < 19; row++) {
+        const y = row * brickH;
+        const offset = (row % 2) * (brickW / 2);
+        for (let col = -1; col < (VIRTUAL_W / brickW) + 2; col++) {
+          const x = col * brickW + offset;
+          const hash = Math.abs(Math.sin(row * 12.9898 + col * 78.233) * 43758.5453) % 1;
+          state.bricks.push({
+            x,
+            y,
+            w: brickW - 1,
+            h: brickH - 1,
+            shade: hash
+          });
+        }
+      }
+    }
+
+    function resizeCanvas() {
+      const stage = document.getElementById("canvasStage");
+      const rect = stage.getBoundingClientRect();
+      const borderOffset = 6; // Compensa a borda de 3px de cada lado do .canvas-stage
+      const availW = Math.max(1, rect.width - borderOffset);
+      const availH = Math.max(1, rect.height - borderOffset);
+      const targetRatio = VIRTUAL_W / VIRTUAL_H;
+      let drawW = availW;
+      let drawH = availH;
+
+      if (drawW / drawH > targetRatio) {
+        drawW = drawH * targetRatio;
+      } else {
+        drawH = drawW / targetRatio;
+      }
+
+      const finalW = Math.max(1, Math.floor(drawW));
+      const finalH = Math.max(1, Math.floor(drawH));
+
+      canvas.width = finalW;
+      canvas.height = finalH;
+      canvas.style.width = `${finalW}px`;
+      canvas.style.height = `${finalH}px`;
+      ctx.imageSmoothingEnabled = false;
+
+      syncSpeechBubbleDOM();
+      syncWizardBubblesDOM();
+      syncDuelDialogueDOM();
+      syncFinalMageBubbleDOM();
+    }
+
+    // Posiciona qualquer balão DOM mantendo-o dentro da viewport mesmo em telas estreitas
+    function positionResponsiveBubble(el, vx, vy, topMargin) {
+      const anchor = virtualToClient(vx, vy);
+      const isCompact = window.innerWidth <= 640 || window.innerHeight <= 460;
+      const bubbleW = el.offsetWidth || Math.min(isCompact ? 260 : 340, window.innerWidth * (isCompact ? 0.74 : 0.88));
+      const halfW = bubbleW * 0.5;
+      const safePad = isCompact ? 8 : 10;
+      const minCenterX = Math.min(window.innerWidth * 0.5, halfW + safePad);
+      const maxCenterX = Math.max(window.innerWidth * 0.5, window.innerWidth - halfW - safePad);
+      const clampedX = Math.max(minCenterX, Math.min(maxCenterX, anchor.x));
+
+      const bubbleH = el.offsetHeight || (isCompact ? 44 : 64);
+      const effectiveTopMargin = isCompact ? Math.min(topMargin || 46, 46) : (topMargin || 54);
+      const minTopY = Math.max(effectiveTopMargin, bubbleH + 8);
+      const clampedY = Math.max(minTopY, Math.min(window.innerHeight - 12, anchor.y));
+
+      el.style.left = `${Math.round(clampedX)}px`;
+      el.style.top = `${Math.round(clampedY)}px`;
+    }
+
+    function clientToVirtual(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
+      const vx = ((clientX - rect.left) / rect.width) * VIRTUAL_W;
+      const vy = ((clientY - rect.top) / rect.height) * VIRTUAL_H;
+      return { x: vx, y: vy };
+    }
+
+    function virtualToClient(vx, vy) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = rect.width / VIRTUAL_W;
+      const sy = rect.height / VIRTUAL_H;
+      return {
+        x: rect.left + vx * sx,
+        y: rect.top + vy * sy,
+        scaleX: sx,
+        scaleY: sy
+      };
+    }
+
+    function formatTimeMMSS(sec) {
+      const total = Math.max(0, Math.floor(sec));
+      const mins = Math.floor(total / 60);
+      const secs = total % 60;
+      return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function updateCounterUI() {
+      const formatted = String(state.clicks).padStart(4, "0");
+      clickCounterEl.textContent = `${formatted} / ${MAX_CLICKS}`;
+      if (state.clicks >= 900 || (state.clicks >= 725 && state.clicks <= 730)) {
+        clickCounterEl.classList.add("near-ritual");
+      } else {
+        clickCounterEl.classList.remove("near-ritual");
+      }
+    }
+
+    function pickNextDialogueLine(isPanic) {
+      const qObj = isPanic
+        ? state.prisoner.dialogue.panicQueue
+        : state.prisoner.dialogue.normalQueue;
+      const sourceList = isPanic ? PANIC_DIALOGUES : PRISONER_DIALOGUES;
+
+      if (!Array.isArray(qObj.value) || qObj.value.length === 0) {
+        return sourceList[sourceList.length - 1];
+      }
+
+      return qObj.value.pop();
+    }
+
+    function triggerPrisonerDialogue() {
+      const d = state.prisoner.dialogue;
+      const isPanic = state.clicks >= 990 && state.clicks <= 999;
+      d.text = pickNextDialogueLine(isPanic);
+      d.isPanic = isPanic;
+      d.active = true;
+      d.timer = DIALOGUE_DURATION_SEC;
+      syncSpeechBubbleDOM();
+    }
+
+    function clearPrisonerDialogue() {
+      const d = state.prisoner.dialogue;
+      d.active = false;
+      d.text = "";
+      d.isPanic = false;
+      d.timer = 0;
+      syncSpeechBubbleDOM();
+    }
+
+    function syncSpeechBubbleDOM() {
+      const d = state.prisoner.dialogue;
+      if (!d.active || !d.text || state.wizardEvent.active || state.prisoner.escaped || state.galaxyCutscene.active || state.galaxyCutscene.completed) {
+        speechBubbleEl.classList.remove("visible", "panic");
+        return;
+      }
+
+      speechBubbleEl.textContent = d.text;
+      speechBubbleEl.classList.add("visible");
+      speechBubbleEl.classList.toggle("panic", Boolean(d.isPanic));
+
+      positionResponsiveBubble(speechBubbleEl, state.prisoner.x, state.prisoner.y - 34, 62);
+    }
+
+    function syncDuelDialogueDOM() {
+      const gc = state.galaxyCutscene;
+      if (!gc.active || gc.elapsed < 0 || gc.elapsed >= 130.0) {
+        duelDialogueBubbleEl.classList.remove("visible", "red-speaker", "purple-speaker");
+        return;
+      }
+
+      let currentLine = null;
+      for (const item of DUEL_PHILOSOPHICAL_DIALOGUES) {
+        if (gc.elapsed >= item.start && gc.elapsed < item.end) {
+          currentLine = item;
+          break;
+        }
+      }
+
+      if (!currentLine) {
+        duelDialogueBubbleEl.classList.remove("visible", "red-speaker", "purple-speaker");
+        return;
+      }
+
+      duelSpeakerTagEl.textContent = currentLine.name;
+      duelSpeakerTextEl.textContent = currentLine.text;
+      duelDialogueBubbleEl.classList.add("visible");
+      duelDialogueBubbleEl.classList.toggle("red-speaker", currentLine.speaker === "red");
+      duelDialogueBubbleEl.classList.toggle("purple-speaker", currentLine.speaker === "purple");
+
+      const vx = currentLine.speaker === "red" ? gc.redRiderX : gc.purpleRiderX;
+      const vy = (currentLine.speaker === "red" ? gc.redRiderY : gc.purpleRiderY) - 24;
+      positionResponsiveBubble(duelDialogueBubbleEl, vx, vy, 58);
+    }
+
+    function syncFinalMageBubbleDOM() {
+      const gc = state.galaxyCutscene;
+      const show = gc.active && gc.elapsed >= 290.0 && gc.elapsed <= gc.duration && gc.transformedToMage;
+      if (!show) {
+        finalMageBubbleEl.classList.remove("visible");
+        return;
+      }
+
+      finalMageBubbleEl.classList.add("visible");
+      positionResponsiveBubble(finalMageBubbleEl, gc.riderX, gc.riderY - 38, 56);
+    }
+
+    function syncWizardBubblesDOM() {
+      const we = state.wizardEvent;
+      const shouldShow = we.active && we.phase === "casting";
+
+      if (!shouldShow) {
+        wizardTopBubbleEl.classList.remove("visible");
+        wizardBottomBubbleEl.classList.remove("visible");
+        return;
+      }
+
+      wizardTopBubbleEl.classList.add("visible");
+      wizardBottomBubbleEl.classList.add("visible");
+      positionResponsiveBubble(wizardTopBubbleEl, we.wizardX, we.wizardY - 56, 54);
+      positionResponsiveBubble(wizardBottomBubbleEl, we.wizardX, we.wizardY - 34, 86);
+    }
+
+    function createLightningBolt(x1, y1, x2, y2, color) {
+      const segments = [];
+      const steps = 7;
+      let prevX = x1;
+      let prevY = y1;
+
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const targetX = x1 + (x2 - x1) * t;
+        const targetY = y1 + (y2 - y1) * t;
+        const jitter = (i === steps) ? 0 : (Math.random() - 0.5) * 16;
+        const nx = targetX + jitter;
+        const ny = targetY + (i === steps ? 0 : (Math.random() - 0.5) * 10);
+        segments.push({ x1: prevX, y1: prevY, x2: nx, y2: ny });
+        prevX = nx;
+        prevY = ny;
+      }
+
+      state.bolts.push({
+        segments,
+        life: 0.24,
+        maxLife: 0.24,
+        color: color || "#7ce8ff"
+      });
+    }
+
+    function spawnSparks(x, y, count, palette) {
+      const colors = palette || ["#7ce8ff", "#ffffff", "#ffe066", "#4ea8de"];
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 22 + Math.random() * 78;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 18,
+          gravity: 140,
+          life: 0.28 + Math.random() * 0.28,
+          maxLife: 0.56,
+          size: Math.random() < 0.4 ? 2 : 1,
+          color: colors[i % colors.length]
+        });
+      }
+    }
+
+    function addFloatingText(text, x, y, color) {
+      state.floatingTexts.push({
+        text,
+        x,
+        y,
+        vy: -16,
+        life: 1.5,
+        maxLife: 1.5,
+        color: color || "#e8b9ff"
+      });
+    }
+
+    function startWizardEvent() {
+      const we = state.wizardEvent;
+      we.active = true;
+      we.phase = "opening_door";
+      we.timer = 0;
+      we.doorOpenProgress = 0;
+      we.wizardX = 392;
+      we.wizardY = WALL_BOTTOM_Y + 14;
+      we.walkPhase = 0;
+      we.resetDoneForCurrentCycle = false;
+      soundEngine.playDoorCreak();
+      syncWizardBubblesDOM();
+    }
+
+    function performFullResetAfterWizard() {
+      state.clicks = 0;
+      updateCounterUI();
+      clearPrisonerDialogue();
+      state.prisoner.dialogue.normalQueue.value = createShuffledQueue(PRISONER_DIALOGUES);
+      state.prisoner.dialogue.panicQueue.value = createShuffledQueue(PANIC_DIALOGUES);
+      state.prisoner.shockTimer = 0;
+      state.cat.shockTimer = 0;
+      state.cat.jumpOffset = 0;
+      state.cat.jumpVel = 0;
+      state.cat.puffed = false;
+      state.alienEvent.visible = false;
+      state.alienEvent.castleDestroyed = false;
+      state.alienEvent.battleActive = false;
+      addFloatingText("CICLO REINICIADO!", 240, 110, "#ffd166");
+    }
+
+    function pullLever() {
+      if (state.wizardEvent.active || state.galaxyCutscene.active || state.galaxyCutscene.completed) return;
+      if (state.clicks >= MAX_CLICKS) return;
+
+      state.clicks += 1;
+      updateCounterUI();
+
+      state.lever.pulled = true;
+      state.lever.pullTimer = 0.28;
+
+      state.screenShake = 0.26;
+      state.flashAlpha = 0.22;
+
+      const p = state.prisoner;
+      p.shockTimer = 0.55;
+      p.skeletonBlinkTimer = 0;
+
+      const cat = state.cat;
+      cat.shockTimer = 0.65;
+      cat.skeletonBlinkTimer = 0;
+      cat.jumpVel = -92;
+      cat.puffed = true;
+
+      createLightningBolt(state.lever.x, state.lever.y - 12, p.x, p.y - 10, "#7ce8ff");
+      createLightningBolt(p.x, p.y - 8, cat.x, cat.y - 6 - cat.jumpOffset, "#9ef0ff");
+      spawnSparks(p.x, p.y - 10, 14, ["#7ce8ff", "#ffffff", "#48cae4"]);
+      spawnSparks(cat.x, cat.y - 8 - cat.jumpOffset, 12, ["#ffd166", "#7ce8ff", "#ffffff"]);
+
+      soundEngine.playElectricShock();
+      soundEngine.playSharpMeow();
+
+      if (state.clicks === 727 && !state.alienEvent.castleDestroyed) {
+        state.alienEvent.visible = true;
+        addFloatingText("UM BRUXO VERMELHO SURGIU NA JANELA!", 356, 44, "#ff5964");
+      }
+
+      if (state.clicks >= MAX_CLICKS) {
+        clearPrisonerDialogue();
+        startWizardEvent();
+      } else {
+        triggerPrisonerDialogue();
+      }
+    }
+
+    function spawnRedWizardGlitchExplosion(wx, wy) {
+      for (let i = 0; i < 42; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 18 + Math.random() * 92;
+        const isSmoke = i % 3 === 0;
+        state.particles.push({
+          x: wx + (Math.random() - 0.5) * 12,
+          y: wy - 6 + (Math.random() - 0.5) * 16,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 22,
+          gravity: isSmoke ? -12 : 110,
+          life: 0.45 + Math.random() * 0.55,
+          maxLife: 1.0,
+          size: isSmoke ? (3 + Math.floor(Math.random() * 3)) : 2,
+          color: isSmoke
+            ? (i % 2 === 0 ? "#3c3547" : "#6e647d")
+            : (i % 2 === 0 ? "#ff4d6d" : "#72efdd")
+        });
+      }
+
+      const codeTokens = ["0xFF", "NULL", "ERR_0", "GLITCH", "/*FREE*/", "BREAK;"];
+      for (let t = 0; t < 6; t++) {
+        addFloatingText(
+          codeTokens[t],
+          wx + (Math.random() - 0.5) * 28,
+          wy - 14 - t * 6,
+          t % 2 === 0 ? "#ff5964" : "#72efdd"
+        );
+      }
+    }
+
+    function startRedWizardSecretAndGalaxyCutscene() {
+      const ae = state.alienEvent;
+      const gc = state.galaxyCutscene;
+      if (gc.active || gc.completed || state.wizardEvent.active) return;
+
+      const wx = ae.visible ? ae.alienX : 356;
+      const wy = ae.visible ? ae.alienY : 66;
+
+      soundEngine.ensureContext();
+      soundEngine.playElectricShock();
+      soundEngine.playWizardSpell();
+
+      clearPrisonerDialogue();
+      ae.visible = false;
+      ae.hovered = false;
+      ae.battleActive = false;
+      ae.endingSequenceActive = false;
+      state.prisoner.escaped = false;
+      state.prisoner.fleeing = false;
+      state.prisoner.shockTimer = 0;
+
+      spawnRedWizardGlitchExplosion(wx, wy);
+
+      gc.active = true;
+      gc.dissolvedRoom = true;
+      gc.elapsed = 0;
+      gc.duration = 300.0;
+      gc.timeScale = 1;
+      gc.completed = false;
+      gc.redRiderX = 352;
+      gc.redRiderY = 104;
+      gc.purpleRiderX = 128;
+      gc.purpleRiderY = 104;
+      gc.battleRoarPlayed = false;
+      gc.purpleDefeated = false;
+      gc.purpleDragonRemoved = false;
+      gc.redWizardPresent = true;
+      gc.chainsBroken = false;
+      gc.mountedDone = false;
+      gc.transformedToMage = false;
+      gc.redDragonDisintegrated = false;
+      gc.betrayalBeamActive = false;
+      gc.riderX = state.prisoner.x;
+      gc.riderY = state.prisoner.y;
+      gc.riderPhase = "debate";
+      gc.dragonX = 152;
+      gc.dragonY = FLOOR_Y - 10;
+      gc.wingPhase = 0;
+      gc.skyDragons = [];
+      gc.roarWaves = [];
+
+      cutsceneSpeedBtn.textContent = "1x";
+      cutsceneNextLineBtn.classList.remove("hidden");
+
+      state.screenShake = 0.65;
+      state.flashAlpha = 0.42;
+
+      spawnSparks(gc.redRiderX, gc.redRiderY, 22, ["#ff4d6d", "#ffbe0b", "#ffffff"]);
+      spawnSparks(gc.purpleRiderX, gc.purpleRiderY, 22, ["#c77dff", "#72efdd", "#ffffff"]);
+      addFloatingText("AXIOMAS EM CONFRONTO", 240, 44, "#72efdd");
+
+      finalMageBubbleEl.classList.remove("visible");
+      endOverlayEl.classList.remove("visible");
+      syncDuelDialogueDOM();
+      syncCutsceneHudDOM();
+    }
+
+    function advanceDuelDialogueLine() {
+      const gc = state.galaxyCutscene;
+      if (!gc.active || gc.elapsed >= 130.0) return;
+
+      for (const item of DUEL_PHILOSOPHICAL_DIALOGUES) {
+        if (gc.elapsed < item.end) {
+          gc.elapsed = Math.min(130.05, item.end + 0.05);
+          soundEngine.playLeverClick();
+          syncDuelDialogueDOM();
+          syncCutsceneHudDOM();
+          return;
+        }
+      }
+    }
+
+    function syncCutsceneHudDOM() {
+      const gc = state.galaxyCutscene;
+      if (!gc.active) {
+        cutsceneHudEl.classList.remove("active");
+        return;
+      }
+
+      cutsceneHudEl.classList.add("active");
+      const clamped = Math.min(gc.duration, Math.max(0, gc.elapsed));
+      const pct = (clamped / gc.duration) * 100;
+
+      let phaseName = "1. Confronto Filosófico";
+      if (clamped >= 130.0 && clamped < 175.0) {
+        phaseName = "2. Batalha dos Dragões";
+      } else if (clamped >= 175.0 && clamped < 190.0) {
+        phaseName = "3. Libertação e Decolagem";
+      } else if (clamped >= 190.0 && clamped < 275.0) {
+        phaseName = "4. Grande Odisseia Espacial";
+      } else if (clamped >= 275.0 && clamped < 290.0) {
+        phaseName = "5. Traição e Assimilação";
+      } else if (clamped >= 290.0) {
+        phaseName = "5. O Ciclo do Arquiteto";
+      }
+
+      if (clamped < 130.0) {
+        cutsceneNextLineBtn.classList.remove("hidden");
+      } else {
+        cutsceneNextLineBtn.classList.add("hidden");
+      }
+
+      cutscenePhaseLabelEl.textContent = phaseName;
+      cutsceneBarFillEl.style.width = `${pct.toFixed(2)}%`;
+      cutsceneTimerLabelEl.textContent = `${formatTimeMMSS(clamped)} / ${formatTimeMMSS(gc.duration)}`;
+    }
+
+    function resetFullGameFromEndScreen() {
+      endOverlayEl.classList.remove("visible");
+      cutsceneHudEl.classList.remove("active");
+      duelDialogueBubbleEl.classList.remove("visible", "red-speaker", "purple-speaker");
+      finalMageBubbleEl.classList.remove("visible");
+      clearPrisonerDialogue();
+
+      state.clicks = 1;
+      state.time = 0;
+      state.screenShake = 0;
+      state.flashAlpha = 0;
+      state.bolts = [];
+      state.particles = [];
+      state.floatingTexts = [];
+
+      state.prisoner.x = 222;
+      state.prisoner.y = BACK_WALL_ANCHOR_Y - 18;
+      state.prisoner.escaped = false;
+      state.prisoner.fleeing = false;
+      state.prisoner.walkPhase = 0;
+      state.prisoner.shockTimer = 0;
+      state.prisoner.dialogue.normalQueue.value = createShuffledQueue(PRISONER_DIALOGUES);
+      state.prisoner.dialogue.panicQueue.value = createShuffledQueue(PANIC_DIALOGUES);
+
+      state.cat.x = 110;
+      state.cat.y = FLOOR_Y;
+      state.cat.dir = 1;
+      state.cat.shockTimer = 0;
+      state.cat.jumpOffset = 0;
+      state.cat.jumpVel = 0;
+      state.cat.puffed = false;
+
+      state.wizardEvent.active = false;
+      state.wizardEvent.phase = "idle";
+      state.wizardEvent.timer = 0;
+      state.wizardEvent.doorOpenProgress = 0;
+      state.wizardEvent.wizardX = 392;
+      state.wizardEvent.resetDoneForCurrentCycle = false;
+
+      state.alienEvent.visible = false;
+      state.alienEvent.hovered = false;
+      state.alienEvent.castleDestroyed = false;
+      state.alienEvent.battleActive = false;
+      state.alienEvent.battleTimer = 0;
+      state.alienEvent.endingSequenceActive = false;
+      state.alienEvent.endingTimer = 0;
+      state.alienEvent.endingReloadTriggered = false;
+
+      state.galaxyCutscene.active = false;
+      state.galaxyCutscene.dissolvedRoom = false;
+      state.galaxyCutscene.elapsed = 0;
+      state.galaxyCutscene.timeScale = 1;
+      state.galaxyCutscene.completed = false;
+      state.galaxyCutscene.battleRoarPlayed = false;
+      state.galaxyCutscene.purpleDefeated = false;
+      state.galaxyCutscene.purpleDragonRemoved = false;
+      state.galaxyCutscene.redWizardPresent = true;
+      state.galaxyCutscene.chainsBroken = false;
+      state.galaxyCutscene.mountedDone = false;
+      state.galaxyCutscene.transformedToMage = false;
+      state.galaxyCutscene.redDragonDisintegrated = false;
+      state.galaxyCutscene.betrayalBeamActive = false;
+      state.galaxyCutscene.riderPhase = "debate";
+      state.galaxyCutscene.skyDragons = [];
+      state.galaxyCutscene.roarWaves = [];
+      cutsceneSpeedBtn.textContent = "1x";
+
+      updateCounterUI();
+    }
+
+    function update(dt) {
+      state.time += dt;
+
+      if (state.screenShake > 0) {
+        state.screenShake = Math.max(0, state.screenShake - dt);
+      }
+
+      if (state.flashAlpha > 0) {
+        state.flashAlpha = Math.max(0, state.flashAlpha - dt * 1.4);
+      }
+
+      if (state.lever.pullTimer > 0) {
+        state.lever.pullTimer = Math.max(0, state.lever.pullTimer - dt);
+        if (state.lever.pullTimer === 0) {
+          state.lever.pulled = false;
+        }
+      }
+
+      // Cutscene cinematográfica de 300 segundos (5 minutos exatos)
+      const gc = state.galaxyCutscene;
+      if (gc.active) {
+        const scaledDt = dt * gc.timeScale;
+        gc.wingPhase += scaledDt * 14;
+        gc.elapsed += scaledDt;
+        const t = Math.min(gc.duration, Math.max(0, gc.elapsed));
+
+        // Atualiza equações flutuantes, colunas binárias e ondas de rugido
+        for (const eq of gc.mathSymbols) {
+          eq.x += eq.vx * scaledDt;
+          if (eq.x < -70) eq.x = VIRTUAL_W + 20;
+          if (eq.x > VIRTUAL_W + 70) eq.x = -50;
+        }
+        for (const col of gc.binaryColumns) {
+          col.y += col.speed * scaledDt;
+          if (col.y > 165) col.y = -32;
+        }
+        for (let w = gc.roarWaves.length - 1; w >= 0; w--) {
+          const rw = gc.roarWaves[w];
+          rw.r += 95 * scaledDt;
+          rw.alpha -= 1.15 * scaledDt;
+          if (rw.alpha <= 0) {
+            gc.roarWaves.splice(w, 1);
+          }
+        }
+
+        // FASE 1 (0s a 130s): Grande Confronto Filosófico e Matemático
+        if (t < 130.0) {
+          gc.riderPhase = "debate";
+          gc.redWizardPresent = true;
+          gc.purpleDefeated = false;
+          gc.purpleDragonRemoved = false;
+
+          // Os dois bruxos pairam frente a frente montados em seus dragões
+          gc.redRiderX = 352 + Math.cos(t * 1.1) * 8;
+          gc.redRiderY = 104 + Math.sin(t * 1.6) * 6;
+
+          gc.purpleRiderX = 128 - Math.cos(t * 1.1) * 8;
+          gc.purpleRiderY = 104 + Math.sin(t * 1.6 + 1.2) * 6;
+
+          // Faíscas sutis de energia matemática no ar
+          if (Math.random() < 0.14) {
+            const rx = 140 + Math.random() * 200;
+            const ry = 32 + Math.random() * 90;
+            spawnSparks(rx, ry, 1, ["#72efdd", "#c77dff", "#ffbe0b"]);
+          }
+
+          gc.dragonX = 152;
+          gc.dragonY = FLOOR_Y - 10;
+          gc.riderX = state.prisoner.x;
+          gc.riderY = state.prisoner.y;
+        }
+        // FASE 2 (130s a 175s — 45 segundos): A Batalha Aérea dos Dragões
+        else if (t < 175.0) {
+          gc.riderPhase = "battle";
+          gc.redWizardPresent = true;
+          const battleT = t - 130.0; // 0 a 45s
+
+          // Rugido inicial dos dragões aos 130s
+          if (!gc.battleRoarPlayed) {
+            gc.battleRoarPlayed = true;
+            soundEngine.playDragonRoar();
+            state.screenShake = 0.75;
+            state.flashAlpha = 0.35;
+            gc.roarWaves.push({ x: gc.redRiderX - 18, y: gc.redRiderY - 6, r: 6, alpha: 1.0, color: "#ff4d6d" });
+            gc.roarWaves.push({ x: gc.purpleRiderX + 18, y: gc.purpleRiderY - 6, r: 6, alpha: 1.0, color: "#c77dff" });
+            addFloatingText("ROARRR!!", gc.redRiderX - 10, gc.redRiderY - 26, "#ffbe0b");
+            addFloatingText("GRAAAH!!", gc.purpleRiderX + 10, gc.purpleRiderY - 26, "#e0aaff");
+          }
+
+          const dodge = Math.sin(battleT * 2.3);
+          const sweep = Math.cos(battleT * 1.65);
+
+          if (battleT < 41.5) {
+            gc.redRiderX = 304 + dodge * 62;
+            gc.redRiderY = 86 + sweep * 26;
+
+            gc.purpleRiderX = 176 - dodge * 62;
+            gc.purpleRiderY = 92 - sweep * 24;
+
+            if (Math.random() < 0.36) {
+              const fromRedToPurple = Math.random() < 0.56;
+              if (fromRedToPurple) {
+                createLightningBolt(
+                  gc.redRiderX - 16,
+                  gc.redRiderY - 3,
+                  gc.purpleRiderX + 14,
+                  gc.purpleRiderY - 2,
+                  Math.random() < 0.5 ? "#ff4d6d" : "#ffbe0b"
+                );
+              } else {
+                createLightningBolt(
+                  gc.purpleRiderX + 16,
+                  gc.purpleRiderY - 3,
+                  gc.redRiderX - 14,
+                  gc.redRiderY - 2,
+                  "#c77dff"
+                );
+              }
+              const midX = (gc.redRiderX + gc.purpleRiderX) * 0.5 + (Math.random() - 0.5) * 22;
+              const midY = (gc.redRiderY + gc.purpleRiderY) * 0.5 + (Math.random() - 0.5) * 16;
+              spawnSparks(midX, midY, 12, ["#ff4d6d", "#ffbe0b", "#c77dff", "#72efdd", "#ffffff"]);
+              state.screenShake = Math.max(state.screenShake, 0.16);
+            }
+          } else {
+            // Golpe final de desintegração fractal contra o Bruxo Roxo
+            gc.redRiderX = 286;
+            gc.redRiderY = 82;
+            gc.purpleRiderX = 152;
+            gc.purpleRiderY = 92;
+
+            if (!gc.purpleDefeated && Math.random() < 0.76) {
+              createLightningBolt(
+                gc.redRiderX - 18,
+                gc.redRiderY - 4,
+                gc.purpleRiderX,
+                gc.purpleRiderY - 3,
+                "#ffbe0b"
+              );
+              spawnSparks(gc.purpleRiderX, gc.purpleRiderY - 3, 16, ["#ff4d6d", "#ffbe0b", "#c77dff", "#ffffff"]);
+              state.screenShake = Math.max(state.screenShake, 0.28);
+            }
+
+            if (!gc.purpleDefeated && battleT >= 42.6) {
+              gc.purpleDefeated = true;
+              gc.purpleDragonRemoved = true;
+              gc.skyDragons = [];
+              soundEngine.playElectricShock();
+              state.flashAlpha = 0.65;
+              state.screenShake = 0.75;
+              spawnSparks(gc.purpleRiderX, gc.purpleRiderY - 3, 64, ["#ffffff", "#ffbe0b", "#c77dff", "#ff4d6d", "#72efdd"]);
+              addFloatingText("MATRIZ DO BRUXO ROXO COLAPSADA!", gc.purpleRiderX + 20, gc.purpleRiderY - 24, "#ffbe0b");
+            }
+          }
+
+          gc.dragonX = 152;
+          gc.dragonY = FLOOR_Y - 10;
+          gc.riderX = state.prisoner.x;
+          gc.riderY = state.prisoner.y;
+        }
+        // FASE 3 (175s a 190s — 15 segundos): Libertação e Decolagem
+        else if (t < 190.0) {
+          gc.purpleDefeated = true;
+          gc.purpleDragonRemoved = true;
+          gc.skyDragons = [];
+          const libT = t - 175.0; // 0 a 15s
+
+          if (libT < 4.5) {
+            gc.riderPhase = "chains_break";
+            gc.redWizardPresent = true;
+            const approach = Math.min(1, libT / 2.2);
+            gc.redRiderX = 286 + (state.prisoner.x + 24 - 286) * approach;
+            gc.redRiderY = 82 + (FLOOR_Y - 12 - 82) * approach;
+            gc.dragonX = 152;
+            gc.dragonY = FLOOR_Y - 10;
+            gc.riderX = state.prisoner.x + Math.sin(libT * 24) * 1.1;
+            gc.riderY = state.prisoner.y;
+
+            if (!gc.chainsBroken && libT >= 2.5) {
+              gc.chainsBroken = true;
+              soundEngine.playWizardSpell();
+              spawnSparks(state.prisoner.x, state.prisoner.y - 10, 28, ["#ffd166", "#72efdd", "#ffffff"]);
+              addFloatingText("CORRENTES QUEBRADAS!", state.prisoner.x, state.prisoner.y - 34, "#ffd166");
+            }
+          } else if (libT < 7.5) {
+            gc.riderPhase = "run_to_dragon";
+            if (gc.redWizardPresent) {
+              gc.redWizardPresent = false;
+              spawnSparks(gc.redRiderX, gc.redRiderY - 8, 34, ["#ff4d6d", "#ffbe0b", "#ffffff"]);
+              addFloatingText("O DRAGÃO É SEU! VOE!", gc.redRiderX, gc.redRiderY - 26, "#ff758f");
+            }
+            const runProg = (libT - 4.5) / 3.0;
+            gc.dragonX = 152 + (186 - 152) * runProg;
+            gc.dragonY = FLOOR_Y - 10;
+            gc.riderX = state.prisoner.x + (gc.dragonX - state.prisoner.x) * runProg;
+            gc.riderY = state.prisoner.y + (gc.dragonY - 12 - state.prisoner.y) * runProg;
+            state.prisoner.walkPhase += scaledDt * 12;
+          } else {
+            gc.riderPhase = "mounted";
+            gc.redWizardPresent = false;
+            gc.mountedDone = true;
+            const climbProg = Math.min(1, (libT - 7.5) / 7.5);
+            const easeClimb = climbProg * climbProg;
+            gc.dragonX = 186 + Math.sin(libT * 1.4) * 28 + climbProg * 44;
+            gc.dragonY = (FLOOR_Y - 10) - easeClimb * 134 + Math.sin(libT * 3.8) * 3;
+            gc.riderX = gc.dragonX;
+            gc.riderY = gc.dragonY - 12;
+
+            if (Math.random() < 0.5) {
+              spawnSparks(gc.dragonX + 12, gc.dragonY + 6, 1, ["#e2ece9", "#ffffff", "#72efdd"]);
+            }
+          }
+        }
+        // FASE 4 (190s a 275s — 85 segundos): A Grande Odisseia Espacial
+        else if (t < 275.0) {
+          gc.purpleDragonRemoved = true;
+          gc.skyDragons = [];
+          gc.riderPhase = "mounted";
+          gc.redWizardPresent = false;
+          const travelT = t - 190.0; // 0 a 85s
+          const speedBoost = 1 + Math.sin(travelT * 0.14) * 0.15;
+
+          for (const st of gc.spaceStars) {
+            st.x -= st.layer * 75 * speedBoost * scaledDt;
+            if (st.x < -4) {
+              st.x = VIRTUAL_W + Math.random() * 14;
+              st.y = Math.random() * VIRTUAL_H;
+            }
+          }
+
+          gc.dragonX = 216 + Math.sin(travelT * 0.65) * 36;
+          gc.dragonY = 128 + Math.cos(travelT * 0.9) * 24;
+          gc.riderX = gc.dragonX;
+          gc.riderY = gc.dragonY - 12;
+
+          if (Math.random() < 0.32) {
+            spawnSparks(gc.dragonX + 14, gc.dragonY + 4, 1, ["#72efdd", "#c77dff", "#ffd166"]);
+          }
+        }
+        // FASE 5A (275s a 290s — 15 segundos): Pouso na Terra, Traição e Desintegração do Dragão
+        else if (t < 290.0) {
+          gc.purpleDragonRemoved = true;
+          gc.skyDragons = [];
+          gc.redWizardPresent = false;
+          const phase5T = t - 275.0; // 0 a 15s
+
+          for (const st of gc.spaceStars) {
+            st.x -= st.layer * 42 * Math.max(0.15, 1 - phase5T / 6.5) * scaledDt;
+            if (st.x < 0) st.x += VIRTUAL_W;
+          }
+
+          // 0s a 6.5s: Entrada na atmosfera e pouso no campo verdejante
+          if (phase5T < 6.5) {
+            gc.riderPhase = "mounted";
+            const landProg = phase5T / 6.5;
+            if (landProg < 0.78) {
+              gc.dragonX = 186 + Math.sin(t * 2.2) * 14;
+              gc.dragonY = 80 + (landProg / 0.78) * 98 + Math.sin(t * 4.5) * 2;
+            } else {
+              const touchProg = (landProg - 0.78) / 0.22;
+              gc.dragonX = 186 - touchProg * 20;
+              gc.dragonY = 178 + touchProg * (FLOOR_Y - 10 - 178);
+            }
+            gc.riderX = gc.dragonX;
+            gc.riderY = gc.dragonY - 12;
+
+            if (landProg >= 0.22 && landProg <= 0.72 && Math.random() < 0.6) {
+              spawnSparks(gc.dragonX - 6, gc.dragonY + 6, 2, ["#ff9e00", "#ff5400", "#ffe66d", "#ffffff"]);
+            }
+          }
+          // 6.5s a 8.2s: Prisioneiro desce do dragão para o campo verdejante
+          else if (phase5T < 8.2) {
+            gc.riderPhase = "run_to_dragon";
+            const stepProg = (phase5T - 6.5) / 1.7;
+            gc.dragonX = 166;
+            gc.dragonY = FLOOR_Y - 10;
+            gc.riderX = 182 + stepProg * 68;
+            gc.riderY = FLOOR_Y;
+            state.prisoner.walkPhase += scaledDt * 10;
+          }
+          // 8.2s a 11.5s: Feixe de energia roxa sombria e glitches transformam o prisioneiro no Bruxo Roxo
+          else if (phase5T < 11.5) {
+            gc.riderPhase = "dismounted_mage";
+            gc.dragonX = 166;
+            gc.dragonY = FLOOR_Y - 10;
+            gc.riderX = 250;
+            gc.riderY = FLOOR_Y;
+
+            if (!gc.transformedToMage && phase5T >= 9.0) {
+              gc.transformedToMage = true;
+              soundEngine.playWizardSpell();
+              soundEngine.playElectricShock();
+              state.flashAlpha = 0.55;
+              state.screenShake = 0.55;
+              spawnSparks(gc.riderX, gc.riderY - 16, 48, ["#9d4edd", "#c77dff", "#3c096c", "#72efdd", "#ff4d6d"]);
+              addFloatingText("ASSIMILAÇÃO CONCLUÍDA", gc.riderX, gc.riderY - 38, "#c77dff");
+            }
+
+            if (Math.random() < 0.65) {
+              spawnSparks(
+                gc.riderX + (Math.random() - 0.5) * 18,
+                gc.riderY - 16 + (Math.random() - 0.5) * 24,
+                2,
+                ["#9d4edd", "#c77dff", "#72efdd", "#10002b"]
+              );
+            }
+          }
+          // 11.5s a 15.0s: O agora Bruxo Roxo ergue seu cajado e desintegra o dragão vermelho
+          else {
+            gc.riderPhase = "dismounted_mage";
+            gc.transformedToMage = true;
+            gc.dragonX = 166;
+            gc.dragonY = FLOOR_Y - 10;
+            gc.riderX = 250;
+            gc.riderY = FLOOR_Y;
+
+            if (!gc.redDragonDisintegrated) {
+              gc.betrayalBeamActive = true;
+              if (Math.random() < 0.85) {
+                createLightningBolt(
+                  gc.riderX - 10,
+                  gc.riderY - 26,
+                  gc.dragonX + 6,
+                  gc.dragonY - 4,
+                  Math.random() < 0.5 ? "#c77dff" : "#7b2cbf"
+                );
+                spawnSparks(gc.dragonX + 4, gc.dragonY - 4, 10, ["#c77dff", "#9d4edd", "#ff4d6d", "#ffffff"]);
+                state.screenShake = Math.max(state.screenShake, 0.25);
+              }
+
+              if (phase5T >= 13.4) {
+                gc.redDragonDisintegrated = true;
+                gc.betrayalBeamActive = false;
+                soundEngine.playElectricShock();
+                soundEngine.playDragonRoar();
+                state.flashAlpha = 0.72;
+                state.screenShake = 0.85;
+                spawnSparks(gc.dragonX, gc.dragonY - 4, 72, ["#c77dff", "#9d4edd", "#ff4d6d", "#ffbe0b", "#72efdd", "#ffffff"]);
+                addFloatingText("0x00 // DRAGÃO EXPURGADO", gc.dragonX, gc.dragonY - 26, "#c77dff");
+              }
+            }
+          }
+        }
+        // FASE 5B (290s a 300s — 10 segundos): Escurecimento Matrix e Fala Final de Encerramento
+        else if (t < gc.duration) {
+          gc.purpleDragonRemoved = true;
+          gc.skyDragons = [];
+          gc.redDragonDisintegrated = true;
+          gc.betrayalBeamActive = false;
+          gc.riderPhase = "dismounted_mage";
+          gc.transformedToMage = true;
+          gc.riderX = 250;
+          gc.riderY = FLOOR_Y;
+
+          if (Math.random() < 0.28) {
+            spawnSparks(
+              gc.riderX + (Math.random() - 0.5) * 20,
+              gc.riderY - 16 + (Math.random() - 0.5) * 24,
+              1,
+              ["#c77dff", "#7b2cbf", "#72efdd"]
+            );
+          }
+        } else {
+          gc.elapsed = gc.duration;
+          gc.active = false;
+          gc.completed = true;
+          duelDialogueBubbleEl.classList.remove("visible", "red-speaker", "purple-speaker");
+          finalMageBubbleEl.classList.remove("visible");
+          syncCutsceneHudDOM();
+          endOverlayEl.classList.add("visible");
+        }
+
+        if (gc.active) {
+          syncCutsceneHudDOM();
+          syncDuelDialogueDOM();
+        }
+        syncFinalMageBubbleDOM();
+      } else {
+        syncDuelDialogueDOM();
+        syncFinalMageBubbleDOM();
+      }
+
+      const p = state.prisoner;
+      if (p.shockTimer > 0) {
+        p.shockTimer = Math.max(0, p.shockTimer - dt);
+        p.skeletonBlinkTimer += dt;
+        if (Math.random() < 0.45) {
+          spawnSparks(p.x + (Math.random() - 0.5) * 14, p.y - 12 + (Math.random() - 0.5) * 18, 1, ["#7ce8ff", "#ffffff"]);
+        }
+      }
+
+      if (p.fleeing && !p.escaped) {
+        p.x += 92 * dt;
+        p.walkPhase += dt * 18;
+        if (p.x >= VIRTUAL_W + 24) {
+          p.escaped = true;
+          p.fleeing = false;
+          state.alienEvent.endingSequenceActive = true;
+          state.alienEvent.endingTimer = 0;
+          addFloatingText("FIM", 240, 125, "#ffffff");
+        }
+      }
+
+      if (state.alienEvent.endingSequenceActive && !state.alienEvent.endingReloadTriggered) {
+        state.alienEvent.endingTimer += dt;
+        if (state.alienEvent.endingTimer >= 1.6) {
+          state.alienEvent.endingReloadTriggered = true;
+          window.location.reload();
+        }
+      }
+
+      const d = state.prisoner.dialogue;
+      if (d.active) {
+        d.timer -= dt;
+        if (d.timer <= 0) {
+          clearPrisonerDialogue();
+        } else {
+          syncSpeechBubbleDOM();
+        }
+      }
+
+      const cat = state.cat;
+      if (cat.shockTimer > 0) {
+        cat.shockTimer = Math.max(0, cat.shockTimer - dt);
+        cat.skeletonBlinkTimer += dt;
+        if (Math.random() < 0.4) {
+          spawnSparks(cat.x, cat.y - 6 - cat.jumpOffset, 1, ["#ffd166", "#7ce8ff", "#ffffff"]);
+        }
+      } else {
+        cat.puffed = false;
+      }
+
+      if (cat.jumpOffset > 0 || cat.jumpVel !== 0) {
+        cat.jumpOffset -= cat.jumpVel * dt;
+        cat.jumpVel += 290 * dt;
+        if (cat.jumpOffset <= 0) {
+          cat.jumpOffset = 0;
+          cat.jumpVel = 0;
+        }
+      }
+
+      if (cat.shockTimer <= 0 || cat.jumpOffset > 0) {
+        const moveFactor = cat.shockTimer > 0 ? 0.35 : 1.0;
+        cat.x += cat.dir * cat.speed * moveFactor * dt;
+        cat.walkPhase += dt * (cat.shockTimer > 0 ? 18 : 9);
+
+        const minX = 36;
+        const maxX = VIRTUAL_W - 36;
+        if (cat.x <= minX) {
+          cat.x = minX;
+          cat.dir = 1;
+        } else if (cat.x >= maxX) {
+          cat.x = maxX;
+          cat.dir = -1;
+        }
+      }
+
+      const ae = state.alienEvent;
+      if (ae.beamTimer > 0) {
+        ae.beamTimer = Math.max(0, ae.beamTimer - dt);
+      }
+      if (ae.battleActive) {
+        ae.battleTimer += dt;
+        ae.clashTimer += dt;
+        ae.wingPhase += dt * 16;
+
+        if (ae.battleTimer < 0.9) {
+          ae.dragonPhase = "transform";
+          const tProg = ae.battleTimer / 0.9;
+          ae.redDragonX = 356 + Math.sin(tProg * Math.PI * 4) * 4;
+          ae.redDragonY = 76 + tProg * 14;
+          ae.purpleDragonX = 248 + Math.cos(tProg * Math.PI * 4) * 4;
+          ae.purpleDragonY = 148 - tProg * 28;
+        } else {
+          ae.dragonPhase = "aerial_duel";
+          const duelT = ae.battleTimer - 0.9;
+          const cycle = duelT % 1.3;
+          const isLunging = cycle > 0.75;
+
+          ae.redDragonX = 285 + Math.cos(duelT * 2.4) * 58 + (isLunging ? -28 : 0);
+          ae.redDragonY = 104 + Math.sin(duelT * 3.6) * 24 + (isLunging ? 8 : 0);
+
+          ae.purpleDragonX = 195 + Math.sin(duelT * 2.1) * 54 + (isLunging ? 26 : 0);
+          ae.purpleDragonY = 112 + Math.cos(duelT * 3.1) * 22 + (isLunging ? -6 : 0);
+
+          ae.wizardHp = Math.max(0, 100 - Math.min(100, (ae.battleTimer / 4.2) * 100));
+          ae.alienHp = Math.max(24, 100 - Math.min(76, (ae.battleTimer / 4.2) * 76));
+
+          if (ae.clashTimer >= 0.24) {
+            ae.clashTimer = 0;
+            createLightningBolt(
+              ae.redDragonX - 10,
+              ae.redDragonY,
+              ae.purpleDragonX + 10,
+              ae.purpleDragonY,
+              isLunging ? "#ffbe0b" : "#ff4d6d"
+            );
+            createLightningBolt(
+              ae.purpleDragonX + 10,
+              ae.purpleDragonY,
+              ae.redDragonX - 10,
+              ae.redDragonY,
+              "#c77dff"
+            );
+            const midX = (ae.redDragonX + ae.purpleDragonX) * 0.5;
+            const midY = (ae.redDragonY + ae.purpleDragonY) * 0.5;
+            spawnSparks(midX, midY, isLunging ? 16 : 9, ["#ff4d6d", "#ffbe0b", "#c77dff", "#72efdd", "#ffffff"]);
+            state.screenShake = Math.max(state.screenShake, isLunging ? 0.24 : 0.14);
+          }
+
+          if (ae.battleTimer >= 4.2) {
+            ae.battleActive = false;
+            ae.wizardHp = 0;
+            spawnSparks(ae.purpleDragonX, ae.purpleDragonY, 34, ["#ff5964", "#ffbe0b", "#c77dff", "#ffffff"]);
+            addFloatingText("DRAGÃO VERMELHO VENCEU A BATALHA!", 240, 88, "#ffbe0b");
+            state.prisoner.fleeing = true;
+            state.prisoner.y = FLOOR_Y;
+            addFloatingText("O PRISIONEIRO FUGIU!", 222, 168, "#72efdd");
+          }
+        }
+      }
+
+      const we = state.wizardEvent;
+      if (we.active) {
+        we.timer += dt;
+
+        if (we.phase === "opening_door") {
+          we.doorOpenProgress = Math.min(1, we.timer / 0.9);
+          if (we.timer >= 0.9) {
+            we.phase = "entering";
+            we.timer = 0;
+            we.wizardX = 392;
+            we.wizardY = WALL_BOTTOM_Y + 14;
+          }
+        } else if (we.phase === "entering") {
+          const targetX = state.prisoner.x + 28;
+          const targetY = BACK_WALL_ANCHOR_Y - 12;
+          const walkSpeed = 68;
+          we.wizardX = Math.max(targetX, we.wizardX - walkSpeed * dt);
+          we.wizardY += (targetY - we.wizardY) * Math.min(1, dt * 5);
+          we.walkPhase += dt * 12;
+
+          if (we.wizardX <= targetX) {
+            we.wizardX = targetX;
+            we.wizardY = targetY;
+            we.phase = "casting";
+            we.timer = 0;
+            soundEngine.playWizardSpell();
+            spawnSparks(we.wizardX, we.wizardY - 14, 24, ["#c77dff", "#e0aaff", "#72efdd", "#ffd166"]);
+            addFloatingText("LUX AETERNA!", we.wizardX - 18, we.wizardY - 34, "#e0aaff");
+          }
+        } else if (we.phase === "casting") {
+          if (Math.random() < 0.55) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 10 + Math.random() * 18;
+            state.particles.push({
+              x: we.wizardX + Math.cos(angle) * radius,
+              y: we.wizardY - 14 + Math.sin(angle) * radius,
+              vx: -Math.cos(angle) * 24,
+              vy: -18 - Math.random() * 22,
+              gravity: -10,
+              life: 0.45,
+              maxLife: 0.45,
+              size: 2,
+              color: Math.random() < 0.5 ? "#c77dff" : "#ffd166"
+            });
+          }
+
+          if (!we.resetDoneForCurrentCycle && we.timer >= 1.1) {
+            we.resetDoneForCurrentCycle = true;
+            performFullResetAfterWizard();
+            state.screenShake = 0.45;
+            state.flashAlpha = 0.45;
+            spawnSparks(we.wizardX, we.wizardY - 14, 30, ["#ff9e00", "#ff5400", "#ffd166", "#ffffff"]);
+          }
+
+          if (we.timer >= 2.2) {
+            we.phase = "phoenix_flight";
+            we.timer = 0;
+            we.phoenixX = we.wizardX;
+            we.phoenixY = we.wizardY - 14;
+            we.phoenixWingPhase = 0;
+            spawnSparks(we.phoenixX, we.phoenixY, 26, ["#ff5400", "#ff9e00", "#ffe66d", "#ffffff"]);
+            addFloatingText("FÊNIX!", we.phoenixX, we.phoenixY - 18, "#ff9e00");
+          }
+        } else if (we.phase === "phoenix_flight") {
+          we.phoenixWingPhase += dt * 22;
+          we.phoenixX -= 135 * dt;
+          we.phoenixY -= 42 * dt + Math.sin(we.timer * 14) * 18 * dt;
+
+          if (Math.random() < 0.75) {
+            spawnSparks(we.phoenixX + 8, we.phoenixY + 4, 2, ["#ff5400", "#ff9e00", "#ffe66d", "#ffffff"]);
+          }
+
+          if (we.phoenixX < -36 || we.phoenixY < -36) {
+            we.phase = "closing_door";
+            we.timer = 0;
+            soundEngine.playDoorCreak();
+          }
+        } else if (we.phase === "closing_door") {
+          we.doorOpenProgress = Math.max(0, 1 - we.timer / 0.8);
+          if (we.timer >= 0.8) {
+            we.doorOpenProgress = 0;
+            we.active = false;
+            we.phase = "idle";
+            we.timer = 0;
+          }
+        }
+
+        syncWizardBubblesDOM();
+      } else {
+        syncWizardBubblesDOM();
+      }
+
+      for (let i = state.bolts.length - 1; i >= 0; i--) {
+        state.bolts[i].life -= dt;
+        if (state.bolts[i].life <= 0) {
+          state.bolts.splice(i, 1);
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          state.particles.splice(i, 1);
+          continue;
+        }
+        pt.vy += pt.gravity * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+      }
+
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.life -= dt;
+        if (ft.life <= 0) {
+          state.floatingTexts.splice(i, 1);
+          continue;
+        }
+        ft.y += ft.vy * dt;
+      }
+    }
+
+    function pxRect(c, x, y, w, h, color) {
+      c.fillStyle = color;
+      c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+
+    function drawCobweb(c, x, y, radius, flipX) {
+      c.save();
+      c.strokeStyle = "rgba(218, 210, 232, 0.42)";
+      c.lineWidth = 1;
+      const sx = flipX ? -1 : 1;
+
+      const spokes = [
+        [0, 0, radius, 0],
+        [0, 0, radius * 0.92, radius * 0.38],
+        [0, 0, radius * 0.72, radius * 0.72],
+        [0, 0, radius * 0.38, radius * 0.92],
+        [0, 0, 0, radius]
+      ];
+
+      for (const [x1, y1, x2, y2] of spokes) {
+        c.beginPath();
+        c.moveTo(x + x1 * sx, y + y1);
+        c.lineTo(x + x2 * sx, y + y2);
+        c.stroke();
+      }
+
+      const rings = [0.35, 0.65, 0.95];
+      for (const rFactor of rings) {
+        c.beginPath();
+        for (let i = 0; i < spokes.length; i++) {
+          const px = x + spokes[i][2] * rFactor * sx;
+          const py = y + spokes[i][3] * rFactor;
+          if (i === 0) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    function isPointOnSecretCobweb(vx, vy) {
+      return vx >= 0 && vx <= 46 && vy >= 0 && vy <= 46;
+    }
+
+    function isPointOnSecretDoor725(vx, vy) {
+      return vx >= 426 && vx <= 431 && vy >= 146 && vy <= 154;
+    }
+
+    function isPointOnSecretPixel727(vx, vy) {
+      return vx >= VIRTUAL_W - 2 && vx <= VIRTUAL_W && vy >= VIRTUAL_H - 2 && vy <= VIRTUAL_H;
+    }
+
+    function drawRuinedCastleRoom(c) {
+      const spaceGrad = c.createLinearGradient(0, 0, 0, VIRTUAL_H);
+      spaceGrad.addColorStop(0, "#03040a");
+      spaceGrad.addColorStop(0.55, "#0b081d");
+      spaceGrad.addColorStop(1, "#180b29");
+      c.fillStyle = spaceGrad;
+      c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+      const neb1 = c.createRadialGradient(130, 72, 6, 130, 72, 95);
+      neb1.addColorStop(0, "rgba(138, 43, 226, 0.28)");
+      neb1.addColorStop(0.55, "rgba(58, 12, 163, 0.14)");
+      neb1.addColorStop(1, "rgba(11, 8, 29, 0)");
+      c.fillStyle = neb1;
+      c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+      const neb2 = c.createRadialGradient(365, 95, 8, 365, 95, 110);
+      neb2.addColorStop(0, "rgba(0, 180, 216, 0.22)");
+      neb2.addColorStop(0.6, "rgba(72, 12, 168, 0.12)");
+      neb2.addColorStop(1, "rgba(11, 8, 29, 0)");
+      c.fillStyle = neb2;
+      c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+      for (let i = 0; i < 78; i++) {
+        const sx = (i * 53 + Math.round(Math.sin(state.time * 0.35 + i) * 3)) % VIRTUAL_W;
+        const sy = (i * 31 + Math.round(Math.cos(state.time * 0.28 + i) * 2)) % (FLOOR_Y - 12);
+        const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(state.time * 2.4 + i * 1.1));
+        const sSize = (i % 7 === 0) ? 2 : 1;
+        c.fillStyle = i % 5 === 0
+          ? `rgba(158, 240, 255, ${twinkle.toFixed(2)})`
+          : (i % 8 === 0 ? `rgba(255, 209, 102, ${twinkle.toFixed(2)})` : `rgba(248, 250, 255, ${twinkle.toFixed(2)})`);
+        c.fillRect(sx, sy, sSize, sSize);
+      }
+
+      pxRect(c, 336, 44, 18, 18, "#d4a373");
+      pxRect(c, 339, 47, 12, 12, "#faedcd");
+      pxRect(c, 332, 52, 26, 3, "#e9c46a");
+
+      pxRect(c, 92, 54, 10, 10, "#4cc9f0");
+      pxRect(c, 94, 56, 6, 6, "#90e0ef");
+
+      for (let m = 0; m < 4; m++) {
+        const mx = ((m * 130 + Math.round(state.time * 42)) % (VIRTUAL_W + 60)) - 30;
+        const my = 26 + m * 24 + ((Math.round(state.time * 18 + m * 20)) % 45);
+        pxRect(c, mx, my, 3, 3, "#ffd166");
+        pxRect(c, mx + 3, my - 1, 4, 1, "rgba(255, 209, 102, 0.55)");
+        pxRect(c, mx + 6, my - 2, 4, 1, "rgba(255, 107, 107, 0.35)");
+      }
+
+      const floorGrad = c.createLinearGradient(0, FLOOR_Y - 12, 0, VIRTUAL_H);
+      floorGrad.addColorStop(0, "#191524");
+      floorGrad.addColorStop(1, "#09070e");
+      c.fillStyle = floorGrad;
+      c.fillRect(0, FLOOR_Y - 12, VIRTUAL_W, VIRTUAL_H - (FLOOR_Y - 12));
+
+      pxRect(c, 22, FLOOR_Y - 10, 34, 6, "#2c2438");
+      pxRect(c, 190, FLOOR_Y - 8, 42, 6, "#251e30");
+      pxRect(c, 355, FLOOR_Y - 11, 38, 6, "#2c2438");
+      pxRect(c, 95, FLOOR_Y + 18, 28, 5, "#1f1929");
+      pxRect(c, 310, FLOOR_Y + 22, 46, 5, "#1f1929");
+    }
+
+    function drawDungeonRoom(c) {
+      if (state.galaxyCutscene.active && state.galaxyCutscene.dissolvedRoom) {
+        drawGalaxyAndEarthCutscene(c);
+        return;
+      }
+
+      if (state.alienEvent.castleDestroyed) {
+        drawRuinedCastleRoom(c);
+        drawWindowAlienButton(c);
+        return;
+      }
+
+      c.fillStyle = "#16121c";
+      c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+      for (const b of state.bricks) {
+        if (b.y > WALL_BOTTOM_Y + 8) continue;
+        let col = "#231d2b";
+        if (b.shade > 0.78) col = "#2a2334";
+        else if (b.shade < 0.22) col = "#1b1622";
+        pxRect(c, b.x, b.y, b.w, b.h, col);
+        pxRect(c, b.x, b.y, b.w, 1, "rgba(255,255,255,0.03)");
+      }
+
+      pxRect(c, 0, WALL_BOTTOM_Y, VIRTUAL_W, 5, "#2f273b");
+      pxRect(c, 0, WALL_BOTTOM_Y + 4, VIRTUAL_W, 2, "#110d17");
+
+      const floorTop = WALL_BOTTOM_Y + 5;
+      const floorGrad = c.createLinearGradient(0, floorTop, 0, VIRTUAL_H);
+      floorGrad.addColorStop(0, "#1c1724");
+      floorGrad.addColorStop(1, "#0d0a12");
+      c.fillStyle = floorGrad;
+      c.fillRect(0, floorTop, VIRTUAL_W, VIRTUAL_H - floorTop);
+
+      c.fillStyle = "#110d17";
+      for (let fy = floorTop + 8; fy < VIRTUAL_H; fy += 11) {
+        c.fillRect(0, fy, VIRTUAL_W, 1);
+      }
+      for (let row = 0; row < 5; row++) {
+        const y1 = floorTop + row * 11;
+        const y2 = Math.min(VIRTUAL_H, y1 + 11);
+        const shift = (row % 2) * 18;
+        for (let fx = shift; fx < VIRTUAL_W; fx += 36) {
+          c.fillRect(fx, y1, 1, y2 - y1);
+        }
+      }
+
+      const cx = 104;
+      const cy = 84;
+      pxRect(c, cx - 2, cy - 22, 5, 44, "#2c2436");
+      pxRect(c, cx - 15, cy + 12, 31, 5, "#2c2436");
+      pxRect(c, cx - 15, cy + 12, 5, 8, "#2c2436");
+      pxRect(c, cx + 11, cy + 12, 5, 8, "#2c2436");
+      pxRect(c, cx - 1, cy - 21, 3, 42, "#382e45");
+      pxRect(c, cx - 14, cy + 13, 29, 3, "#382e45");
+
+      const winX = 330;
+      const winY = 32;
+      const winW = 68;
+      const winH = 60;
+
+      const skyGrad = c.createLinearGradient(0, winY, 0, winY + winH);
+      skyGrad.addColorStop(0, "#0b132b");
+      skyGrad.addColorStop(0.65, "#1c2541");
+      skyGrad.addColorStop(1, "#2c3e5e");
+      c.fillStyle = skyGrad;
+      c.fillRect(winX, winY, winW, winH);
+
+      for (const st of state.stars) {
+        const blink = 0.45 + 0.55 * Math.sin(state.time * 2.2 + st.phase);
+        c.fillStyle = `rgba(235, 245, 255, ${blink.toFixed(2)})`;
+        c.fillRect(st.x, st.y, st.size, st.size);
+      }
+
+      const moonX = 352;
+      const moonY = 50;
+      const moonGlow = c.createRadialGradient(moonX, moonY, 2, moonX, moonY, 18);
+      moonGlow.addColorStop(0, "rgba(244, 248, 255, 0.45)");
+      moonGlow.addColorStop(1, "rgba(244, 248, 255, 0)");
+      c.fillStyle = moonGlow;
+      c.fillRect(moonX - 18, moonY - 18, 36, 36);
+      pxRect(c, moonX - 5, moonY - 5, 10, 10, "#eef4ff");
+      pxRect(c, moonX - 4, moonY - 4, 8, 8, "#ffffff");
+
+      drawWindowAlienButton(c);
+
+      pxRect(c, winX - 5, winY - 5, winW + 10, 5, "#332a40");
+      pxRect(c, winX - 7, winY + winH, winW + 14, 6, "#3b304a");
+      pxRect(c, winX - 5, winY, 5, winH, "#2d2538");
+      pxRect(c, winX + winW, winY, 5, winH, "#2d2538");
+
+      c.fillStyle = "#14101a";
+      for (let gx = winX + 10; gx < winX + winW; gx += 12) {
+        c.fillRect(gx, winY, 2, winH);
+      }
+      c.fillRect(winX, winY + 20, winW, 2);
+      c.fillRect(winX, winY + 40, winW, 2);
+
+      const doorX = 374;
+      const doorY = 104;
+      const doorW = 44;
+      const doorH = WALL_BOTTOM_Y - doorY;
+
+      pxRect(c, doorX - 5, doorY - 6, doorW + 10, 6, "#352b42");
+      pxRect(c, doorX - 5, doorY, 5, doorH, "#2b2336");
+      pxRect(c, doorX + doorW, doorY, 5, doorH, "#2b2336");
+
+      pxRect(c, doorX, doorY, doorW, doorH, "#09070d");
+
+      const openPx = Math.round(state.wizardEvent.doorOpenProgress * (doorW - 4));
+      const leafW = Math.max(4, doorW - openPx);
+
+      if (leafW > 2) {
+        pxRect(c, doorX, doorY, leafW, doorH, "#2c1d18");
+        pxRect(c, doorX + 2, doorY + 2, Math.max(1, leafW - 4), doorH - 4, "#3b2720");
+
+        for (let py = doorY + 4; py < doorY + doorH - 4; py += 6) {
+          pxRect(c, doorX + 2, py, Math.max(1, leafW - 4), 1, "#1e130f");
+        }
+
+        pxRect(c, doorX, doorY + 12, leafW, 4, "#4a4e58");
+        pxRect(c, doorX, doorY + doorH - 18, leafW, 4, "#4a4e58");
+
+        if (leafW >= 10) {
+          pxRect(c, doorX + leafW - 7, doorY + Math.floor(doorH * 0.5), 4, 6, "#c9a24b");
+        }
+      }
+
+      drawCobweb(c, 0, 0, 44, false);
+      drawCobweb(c, VIRTUAL_W, 0, 38, true);
+
+      const torchPositions = [58, 162, 294];
+      for (let i = 0; i < torchPositions.length; i++) {
+        const tx = torchPositions[i];
+        const ty = 114;
+
+        pxRect(c, tx - 2, ty + 4, 4, 10, "#382e42");
+        pxRect(c, tx - 3, ty + 2, 6, 3, "#524461");
+
+        const flicker = Math.sin(state.time * 15 + i * 2.1);
+        const flameH = 7 + Math.round(flicker * 2);
+        const flameY = ty - flameH + 2;
+
+        const glow = c.createRadialGradient(tx, ty, 1, tx, ty, 24);
+        glow.addColorStop(0, "rgba(255, 175, 65, 0.24)");
+        glow.addColorStop(1, "rgba(255, 120, 30, 0)");
+        c.fillStyle = glow;
+        c.fillRect(tx - 24, ty - 24, 48, 48);
+
+        pxRect(c, tx - 2, flameY + 2, 5, flameH - 2, "#e85d04");
+        pxRect(c, tx - 1, flameY, 3, flameH - 1, "#ffba08");
+        pxRect(c, tx, flameY + 1, 1, Math.max(2, flameH - 3), "#fff3b0");
+      }
+
+      const vig = c.createRadialGradient(
+        VIRTUAL_W * 0.5,
+        VIRTUAL_H * 0.5,
+        VIRTUAL_W * 0.28,
+        VIRTUAL_W * 0.5,
+        VIRTUAL_H * 0.5,
+        VIRTUAL_W * 0.72
+      );
+      vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+      vig.addColorStop(1, "rgba(4, 3, 7, 0.62)");
+      c.fillStyle = vig;
+      c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+    }
+
+    function drawFloatingMathAndFractals(c, gc, t) {
+      c.save();
+
+      // Colunas binárias sutis ao fundo
+      c.font = "7px 'Courier New', monospace";
+      c.textAlign = "center";
+      for (const col of gc.binaryColumns) {
+        for (let ch = 0; ch < col.bits.length; ch++) {
+          const bit = col.bits[(ch + Math.floor(t * 2)) % col.bits.length];
+          const by = Math.round(col.y + ch * 9);
+          if (by < 4 || by > 165) continue;
+          c.fillStyle = `rgba(114, 239, 221, ${(col.alpha * (1 - ch / 10)).toFixed(3)})`;
+          c.fillText(bit, col.x, by);
+        }
+      }
+
+      // Símbolos fractais rotativos (Sierpiński / Espiral Áurea)
+      const fractalCenters = [
+        { x: 240, y: 66, r: 22, rot: t * 0.28, color: "rgba(199, 125, 255, 0.26)" },
+        { x: 74, y: 42, r: 14, rot: -t * 0.35, color: "rgba(114, 239, 221, 0.22)" },
+        { x: 406, y: 42, r: 14, rot: t * 0.35, color: "rgba(255, 190, 11, 0.22)" }
+      ];
+
+      for (const fc of fractalCenters) {
+        c.save();
+        c.translate(fc.x, fc.y);
+        c.rotate(fc.rot);
+        c.strokeStyle = fc.color;
+        c.lineWidth = 1;
+
+        for (let depth = 0; depth < 3; depth++) {
+          const rad = fc.r * Math.pow(0.56, depth);
+          c.rotate(depth * 0.52);
+          c.beginPath();
+          for (let v = 0; v < 3; v++) {
+            const ang = (v * Math.PI * 2) / 3 - Math.PI / 2;
+            const px = Math.cos(ang) * rad;
+            const py = Math.sin(ang) * rad;
+            if (v === 0) c.moveTo(px, py);
+            else c.lineTo(px, py);
+          }
+          c.closePath();
+          c.stroke();
+        }
+        c.restore();
+      }
+
+      // Equações matemáticas flutuantes
+      c.font = "8px 'Courier New', monospace";
+      c.textAlign = "left";
+      for (const eq of gc.mathSymbols) {
+        const bobY = Math.round(eq.y + Math.sin(t * 1.4 + eq.phase) * 4);
+        c.fillStyle = eq.color;
+        c.fillText(eq.text, Math.round(eq.x), bobY);
+      }
+
+      c.restore();
+    }
+
+    function drawSmoothPlanet3D(c, opts) {
+      const { cx, cy, r, baseColor, lightColor, shadowColor, rimColor, tilt, rings, bands, moonCraters } = opts;
+      c.save();
+
+      if (rings) {
+        c.save();
+        c.translate(cx, cy);
+        c.rotate(tilt || -0.24);
+        const ringGrad = c.createLinearGradient(-r * 2.35, 0, r * 2.35, 0);
+        ringGrad.addColorStop(0, "rgba(212, 163, 115, 0.12)");
+        ringGrad.addColorStop(0.22, "rgba(233, 196, 106, 0.72)");
+        ringGrad.addColorStop(0.36, "rgba(244, 162, 97, 0.25)");
+        ringGrad.addColorStop(0.5, "rgba(250, 237, 205, 0.85)");
+        ringGrad.addColorStop(0.64, "rgba(244, 162, 97, 0.25)");
+        ringGrad.addColorStop(0.78, "rgba(233, 196, 106, 0.72)");
+        ringGrad.addColorStop(1, "rgba(212, 163, 115, 0.12)");
+
+        c.strokeStyle = ringGrad;
+        c.lineWidth = Math.max(3, r * 0.28);
+        c.beginPath();
+        c.ellipse(0, 0, r * 2.15, r * 0.48, 0, 0, Math.PI * 2);
+        c.stroke();
+
+        c.strokeStyle = "rgba(255, 248, 220, 0.35)";
+        c.lineWidth = Math.max(1, r * 0.08);
+        c.beginPath();
+        c.ellipse(0, 0, r * 1.72, r * 0.35, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      c.clip();
+
+      const sphereGrad = c.createRadialGradient(
+        cx - r * 0.36,
+        cy - r * 0.36,
+        r * 0.08,
+        cx + r * 0.1,
+        cy + r * 0.1,
+        r * 1.15
+      );
+      sphereGrad.addColorStop(0, lightColor);
+      sphereGrad.addColorStop(0.55, baseColor);
+      sphereGrad.addColorStop(1, shadowColor);
+      c.fillStyle = sphereGrad;
+      c.fillRect(cx - r - 2, cy - r - 2, r * 2 + 4, r * 2 + 4);
+
+      if (bands && bands.length > 0) {
+        for (const b of bands) {
+          c.fillStyle = b.color;
+          c.fillRect(cx - r - 2, cy + b.yRatio * r, r * 2 + 4, b.hRatio * r);
+        }
+        if (opts.greatRedSpot) {
+          const spotX = cx + r * 0.22;
+          const spotY = cy + r * 0.24;
+          const spotGrad = c.createRadialGradient(spotX, spotY, 0.5, spotX, spotY, r * 0.26);
+          spotGrad.addColorStop(0, "#e63946");
+          spotGrad.addColorStop(0.7, "#c1121f");
+          spotGrad.addColorStop(1, "rgba(193, 18, 31, 0)");
+          c.fillStyle = spotGrad;
+          c.beginPath();
+          c.ellipse(spotX, spotY, r * 0.28, r * 0.16, -0.1, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+
+      if (moonCraters) {
+        c.fillStyle = "rgba(90, 98, 115, 0.28)";
+        c.beginPath();
+        c.arc(cx - r * 0.28, cy - r * 0.18, r * 0.16, 0, Math.PI * 2);
+        c.arc(cx + r * 0.24, cy + r * 0.22, r * 0.2, 0, Math.PI * 2);
+        c.arc(cx + r * 0.1, cy - r * 0.34, r * 0.11, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      const shadeOverlay = c.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+      shadeOverlay.addColorStop(0, "rgba(255, 255, 255, 0.14)");
+      shadeOverlay.addColorStop(0.55, "rgba(0, 0, 0, 0)");
+      shadeOverlay.addColorStop(1, "rgba(4, 6, 16, 0.58)");
+      c.fillStyle = shadeOverlay;
+      c.fillRect(cx - r - 2, cy - r - 2, r * 2 + 4, r * 2 + 4);
+
+      c.restore();
+
+      if (rimColor) {
+        c.save();
+        c.strokeStyle = rimColor;
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.arc(cx, cy, r, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+    }
+
+    function drawGalaxyAndEarthCutscene(c) {
+      const gc = state.galaxyCutscene;
+      const t = Math.min(gc.duration, Math.max(0, gc.elapsed));
+
+      // FASE 1 (0s a 130s) e FASE 2 (130s a 175s): Céu filosófico-matemático e batalha aérea
+      if (t < 175.0) {
+        const skyGrad = c.createLinearGradient(0, 0, 0, VIRTUAL_H);
+        skyGrad.addColorStop(0, "#0b0d1f");
+        skyGrad.addColorStop(0.55, "#23173d");
+        skyGrad.addColorStop(1, "#4a2842");
+        c.fillStyle = skyGrad;
+        c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+        for (let i = 0; i < 42; i++) {
+          const sx = (i * 59) % VIRTUAL_W;
+          const sy = (i * 23) % 130;
+          const tw = 0.4 + 0.6 * Math.abs(Math.sin(state.time * 3 + i));
+          c.fillStyle = `rgba(255, 240, 248, ${tw.toFixed(2)})`;
+          c.fillRect(sx, sy, 1, 1);
+        }
+
+        // Equações matemáticas, matrizes binárias e fractais no céu ao fundo
+        drawFloatingMathAndFractals(c, gc, t);
+
+        // Ondas de rugido dos dragões
+        for (const rw of gc.roarWaves) {
+          c.save();
+          c.globalAlpha = Math.max(0, rw.alpha);
+          c.strokeStyle = rw.color;
+          c.lineWidth = 2;
+          c.beginPath();
+          c.arc(rw.x, rw.y, rw.r, 0, Math.PI * 2);
+          c.stroke();
+          c.restore();
+        }
+
+        pxRect(c, 0, FLOOR_Y, VIRTUAL_W, VIRTUAL_H - FLOOR_Y, "#191524");
+        pxRect(c, 0, FLOOR_Y, VIRTUAL_W, 4, "#2d2438");
+
+        const px = Math.round(gc.riderX);
+        const py = Math.round(gc.riderY);
+        pxRect(c, px - 14, py - 24, 24, 25, "#2b2236");
+        pxRect(c, px - 4, py - 24, 9, 9, "#c99e7a");
+        pxRect(c, px - 5, py - 15, 11, 11, "#6d6875");
+
+        drawPixelDragon(c, {
+          x: Math.round(gc.redRiderX),
+          y: Math.round(gc.redRiderY),
+          facing: -1,
+          wingPhase: gc.wingPhase,
+          bodyDark: "#590d22",
+          bodyMain: "#c9184a",
+          bodyLight: "#ff758f",
+          bellyColor: "#ffbe0b",
+          breathColor: "#ff5400",
+          hp: 100,
+          hpColor: "#ff4d6d"
+        });
+        pxRect(c, Math.round(gc.redRiderX) - 3, Math.round(gc.redRiderY) - 14, 7, 7, "#c1121f");
+        pxRect(c, Math.round(gc.redRiderX) - 2, Math.round(gc.redRiderY) - 18, 5, 4, "#ff4d6d");
+
+        if (!gc.purpleDefeated && !gc.purpleDragonRemoved) {
+          const purpleHp = t < 130.0
+            ? 100
+            : Math.max(0, Math.round(100 - ((t - 130.0) / 42.6) * 100));
+          drawPixelDragon(c, {
+            x: Math.round(gc.purpleRiderX),
+            y: Math.round(gc.purpleRiderY),
+            facing: 1,
+            wingPhase: gc.wingPhase + 1.3,
+            bodyDark: "#240046",
+            bodyMain: "#7b2cbf",
+            bodyLight: "#c77dff",
+            bellyColor: "#ffd166",
+            breathColor: "#9d4edd",
+            hp: purpleHp,
+            hpColor: "#c77dff"
+          });
+          pxRect(c, Math.round(gc.purpleRiderX) - 3, Math.round(gc.purpleRiderY) - 14, 7, 7, "#461b7a");
+          pxRect(c, Math.round(gc.purpleRiderX) - 2, Math.round(gc.purpleRiderY) - 18, 5, 4, "#9d4edd");
+        }
+      }
+      // FASE 3 (175s a 190s — 15 segundos): Libertação e Decolagem
+      else if (t < 190.0) {
+        const libT = t - 175.0;
+        const skyGrad = c.createLinearGradient(0, 0, 0, VIRTUAL_H);
+        skyGrad.addColorStop(0, "#14213d");
+        skyGrad.addColorStop(0.55, "#2b4c7e");
+        skyGrad.addColorStop(1, "#6096ba");
+        c.fillStyle = skyGrad;
+        c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+        const sunGlow = c.createRadialGradient(360, 62, 6, 360, 62, 75);
+        sunGlow.addColorStop(0, "rgba(255, 243, 176, 0.75)");
+        sunGlow.addColorStop(1, "rgba(255, 243, 176, 0)");
+        c.fillStyle = sunGlow;
+        c.fillRect(280, 0, 160, 140);
+        pxRect(c, 355, 57, 10, 10, "#fff3b0");
+
+        const cloudShift = Math.round(libT * 22);
+        for (let i = 0; i < 6; i++) {
+          const cx = ((i * 96 + cloudShift) % (VIRTUAL_W + 80)) - 40;
+          const cy = 175 + (i % 3) * 26 + Math.round(Math.sin(libT * 2 + i) * 4);
+          pxRect(c, cx, cy, 56, 12, "#dbeafe");
+          pxRect(c, cx + 10, cy - 6, 34, 8, "#eff6ff");
+          pxRect(c, cx + 18, cy - 10, 18, 5, "#ffffff");
+        }
+
+        if (libT < 11.5) {
+          const groundY = Math.round(FLOOR_Y + (libT / 11.5) * 56);
+          pxRect(c, 0, groundY, VIRTUAL_W, VIRTUAL_H - groundY, "#1e3a2f");
+          pxRect(c, 0, groundY, VIRTUAL_W, 4, "#2d6a4f");
+        }
+
+        if (gc.redWizardPresent) {
+          const rwx = Math.round(gc.redRiderX);
+          const rwy = Math.round(gc.redRiderY);
+          pxRect(c, rwx - 5, rwy - 14, 11, 14, "#7a0c1d");
+          pxRect(c, rwx - 4, rwy - 13, 9, 12, "#c1121f");
+          pxRect(c, rwx - 6, rwy - 18, 12, 4, "#9e1b2b");
+          pxRect(c, rwx - 3, rwy - 22, 6, 4, "#ff4d6d");
+        }
+      }
+      // FASE 4 (190s a 275s — 85 segundos): A Grande Odisseia Espacial
+      else if (t < 275.0) {
+        const travelProg = (t - 190.0) / 85.0;
+        const spaceGrad = c.createLinearGradient(0, 0, VIRTUAL_W, VIRTUAL_H);
+        spaceGrad.addColorStop(0, "#03040a");
+        spaceGrad.addColorStop(0.5, "#0a081c");
+        spaceGrad.addColorStop(1, "#140926");
+        c.fillStyle = spaceGrad;
+        c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+        const nebShift = Math.round(travelProg * 180);
+        const nebA = c.createRadialGradient(360 - nebShift * 0.45, 72, 10, 360 - nebShift * 0.45, 72, 124);
+        nebA.addColorStop(0, "rgba(199, 125, 255, 0.34)");
+        nebA.addColorStop(0.55, "rgba(76, 201, 240, 0.16)");
+        nebA.addColorStop(1, "rgba(10, 8, 28, 0)");
+        c.fillStyle = nebA;
+        c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+        const nebB = c.createRadialGradient(180 - nebShift * 0.3, 182, 10, 180 - nebShift * 0.3, 182, 114);
+        nebB.addColorStop(0, "rgba(72, 202, 228, 0.26)");
+        nebB.addColorStop(0.55, "rgba(123, 44, 191, 0.14)");
+        nebB.addColorStop(1, "rgba(10, 8, 28, 0)");
+        c.fillStyle = nebB;
+        c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+        for (const st of gc.spaceStars) {
+          const streakLen = st.layer * 5 + 3;
+          c.fillStyle = st.hue;
+          c.fillRect(Math.round(st.x), Math.round(st.y), streakLen, st.size);
+        }
+
+        // 1. Passagem lenta pela Lua cheia de crateras suaves (0.00 a 0.26)
+        if (travelProg < 0.26) {
+          const moonProg = travelProg / 0.26;
+          const moonX = Math.round(420 - moonProg * 370);
+          const moonY = Math.round(68 + Math.sin(moonProg * Math.PI) * 14);
+          drawSmoothPlanet3D(c, {
+            cx: moonX,
+            cy: moonY,
+            r: 17,
+            lightColor: "#ffffff",
+            baseColor: "#d8dee9",
+            shadowColor: "#4c566a",
+            rimColor: "rgba(236, 239, 244, 0.35)",
+            moonCraters: true
+          });
+        }
+
+        // 2. Cinturão de asteroides e nebulosas coloridas (0.18 a 0.48)
+        if (travelProg >= 0.18 && travelProg <= 0.48) {
+          const astPhase = (travelProg - 0.18) / 0.30;
+          for (const ast of gc.asteroids) {
+            const ax = Math.round(VIRTUAL_W + 30 - ((astPhase * 460 + ast.offsetX) % (VIRTUAL_W + 90)));
+            const ay = Math.round(ast.y + Math.sin(t * 2.2 + ast.bobPhase) * 4);
+            const ar = ast.size * 0.65;
+            const astGrad = c.createRadialGradient(ax - ar * 0.3, ay - ar * 0.3, 0.5, ax, ay, ar);
+            astGrad.addColorStop(0, "#b8b2c8");
+            astGrad.addColorStop(0.65, "#6c657d");
+            astGrad.addColorStop(1, "#2b2636");
+            c.fillStyle = astGrad;
+            c.beginPath();
+            c.arc(ax, ay, ar, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+
+        // 3. Passagem majestosa por Júpiter (0.36 a 0.66)
+        if (travelProg >= 0.36 && travelProg <= 0.66) {
+          const jupProg = (travelProg - 0.36) / 0.30;
+          const jupX = Math.round(435 - jupProg * 380);
+          const jupY = Math.round(74 - Math.sin(jupProg * Math.PI) * 12);
+          drawSmoothPlanet3D(c, {
+            cx: jupX,
+            cy: jupY,
+            r: 26,
+            lightColor: "#ffe8c2",
+            baseColor: "#e09f5a",
+            shadowColor: "#6f3b18",
+            rimColor: "rgba(255, 224, 178, 0.3)",
+            greatRedSpot: true,
+            bands: [
+              { yRatio: -0.58, hRatio: 0.18, color: "rgba(180, 105, 52, 0.45)" },
+              { yRatio: -0.22, hRatio: 0.22, color: "rgba(255, 240, 210, 0.32)" },
+              { yRatio: 0.08, hRatio: 0.20, color: "rgba(156, 78, 36, 0.42)" },
+              { yRatio: 0.42, hRatio: 0.16, color: "rgba(244, 194, 138, 0.28)" }
+            ]
+          });
+        }
+
+        // 4. Passagem por Saturno (0.56 a 0.84)
+        if (travelProg >= 0.56 && travelProg <= 0.84) {
+          const satProg = (travelProg - 0.56) / 0.28;
+          const satX = Math.round(445 - satProg * 385);
+          const satY = Math.round(166 - Math.sin(satProg * Math.PI) * 16);
+          drawSmoothPlanet3D(c, {
+            cx: satX,
+            cy: satY,
+            r: 22,
+            lightColor: "#fff1d0",
+            baseColor: "#ddb874",
+            shadowColor: "#6e5126",
+            rimColor: "rgba(255, 241, 208, 0.3)",
+            rings: true,
+            tilt: -0.24,
+            bands: [
+              { yRatio: -0.35, hRatio: 0.18, color: "rgba(255, 248, 224, 0.25)" },
+              { yRatio: 0.12, hRatio: 0.22, color: "rgba(168, 124, 62, 0.32)" }
+            ]
+          });
+        }
+
+        // 5. Planetas distantes azulados e anéis de poeira cósmica (0.76 a 1.00)
+        if (travelProg >= 0.76) {
+          const nepProg = (travelProg - 0.76) / 0.24;
+          const nepX = Math.round(425 - nepProg * 340);
+          const nepY = Math.round(64 + Math.cos(nepProg * Math.PI * 0.5) * 14);
+          drawSmoothPlanet3D(c, {
+            cx: nepX,
+            cy: nepY,
+            r: 18,
+            lightColor: "#90e0ef",
+            baseColor: "#3a86ff",
+            shadowColor: "#142152",
+            rimColor: "rgba(144, 224, 239, 0.45)",
+            bands: [
+              { yRatio: -0.25, hRatio: 0.14, color: "rgba(202, 240, 248, 0.22)" },
+              { yRatio: 0.18, hRatio: 0.16, color: "rgba(29, 53, 125, 0.32)" }
+            ]
+          });
+
+          const iceX = Math.round(460 - nepProg * 290);
+          const iceY = Math.round(184 - nepProg * 28);
+          drawSmoothPlanet3D(c, {
+            cx: iceX,
+            cy: iceY,
+            r: 13,
+            lightColor: "#caf0f8",
+            baseColor: "#48cae4",
+            shadowColor: "#023e8a",
+            rimColor: "rgba(202, 240, 248, 0.4)",
+            rings: true,
+            tilt: 0.32
+          });
+        }
+      }
+      // FASE 5A (275s a 290s): Pouso na Terra, Traição e Desintegração do Dragão
+      else if (t < 290.0) {
+        const phase5T = t - 275.0;
+        const landProg = Math.min(1, phase5T / 6.5);
+
+        const skyBlend = c.createLinearGradient(0, 0, 0, VIRTUAL_H);
+        if (landProg < 0.62) {
+          skyBlend.addColorStop(0, "#040817");
+          skyBlend.addColorStop(0.65, "#112a54");
+          skyBlend.addColorStop(1, "#2a6f97");
+        } else {
+          skyBlend.addColorStop(0, "#3a86ff");
+          skyBlend.addColorStop(0.55, "#72efdd");
+          skyBlend.addColorStop(1, "#b7e4c7");
+        }
+        c.fillStyle = skyBlend;
+        c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+        if (landProg < 0.7) {
+          const starAlpha = Math.max(0, 1 - landProg / 0.7);
+          for (const st of gc.spaceStars) {
+            c.fillStyle = `rgba(255, 255, 255, ${starAlpha.toFixed(2)})`;
+            c.fillRect(Math.round(st.x), Math.round(st.y), st.size, st.size);
+          }
+        }
+
+        if (landProg < 0.85) {
+          const earthApproach = landProg / 0.85;
+          const radius = Math.max(14, Math.round(18 + earthApproach * earthApproach * 145));
+          const earthX = 240;
+          const earthY = Math.round(168 - earthApproach * 38 + radius * 0.45);
+
+          const atmo = c.createRadialGradient(earthX, earthY, radius * 0.72, earthX, earthY, radius * 1.24);
+          atmo.addColorStop(0, "rgba(76, 201, 240, 0.45)");
+          atmo.addColorStop(1, "rgba(76, 201, 240, 0)");
+          c.fillStyle = atmo;
+          c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+          c.save();
+          c.beginPath();
+          c.arc(earthX, earthY, radius, 0, Math.PI * 2);
+          c.clip();
+
+          const earthGrad = c.createRadialGradient(
+            earthX - radius * 0.35,
+            earthY - radius * 0.35,
+            radius * 0.1,
+            earthX,
+            earthY,
+            radius * 1.15
+          );
+          earthGrad.addColorStop(0, "#90e0ef");
+          earthGrad.addColorStop(0.55, "#1d6fa5");
+          earthGrad.addColorStop(1, "#091d36");
+          c.fillStyle = earthGrad;
+          c.fillRect(earthX - radius - 2, earthY - radius - 2, radius * 2 + 4, radius * 2 + 4);
+
+          c.fillStyle = "rgba(56, 176, 0, 0.75)";
+          c.beginPath();
+          c.ellipse(earthX - radius * 0.25, earthY - radius * 0.15, radius * 0.34, radius * 0.22, -0.3, 0, Math.PI * 2);
+          c.ellipse(earthX + radius * 0.22, earthY - radius * 0.05, radius * 0.28, radius * 0.24, 0.25, 0, Math.PI * 2);
+          c.fill();
+
+          c.fillStyle = "rgba(255, 255, 255, 0.45)";
+          c.beginPath();
+          c.ellipse(earthX - radius * 0.1, earthY + radius * 0.12, radius * 0.55, radius * 0.11, 0.1, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+
+        if (landProg >= 0.25 && landProg <= 0.72) {
+          const reAlpha = Math.sin(((landProg - 0.25) / 0.47) * Math.PI) * 0.32;
+          c.fillStyle = `rgba(255, 158, 0, ${reAlpha.toFixed(3)})`;
+          c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+        }
+
+        const cloudYBase = Math.round(230 - landProg * 145);
+        for (let i = 0; i < 7; i++) {
+          const cx = ((i * 82 + Math.round(t * 36)) % (VIRTUAL_W + 70)) - 35;
+          const cy = cloudYBase + (i % 2) * 18;
+          if (cy > -20 && cy < VIRTUAL_H + 20) {
+            pxRect(c, cx, cy, 52, 10, "#ffffff");
+            pxRect(c, cx + 12, cy - 5, 28, 6, "#f8fafc");
+          }
+        }
+
+        if (landProg > 0.62) {
+          const fieldProg = (landProg - 0.62) / 0.38;
+          const fieldTopY = Math.round(VIRTUAL_H - fieldProg * (VIRTUAL_H - FLOOR_Y + 6));
+          pxRect(c, 0, fieldTopY, VIRTUAL_W, VIRTUAL_H - fieldTopY, "#2b9348");
+          pxRect(c, 0, fieldTopY, VIRTUAL_W, 5, "#55a630");
+          for (let gx = 8; gx < VIRTUAL_W; gx += 18) {
+            pxRect(c, gx, fieldTopY - 2, 2, 3, "#80b918");
+            pxRect(c, gx + 4, fieldTopY - 1, 2, 2, "#aacc00");
+          }
+        }
+      }
+      // FASE 5B (290s a 300s): Céu da Terra escurecendo com linhas de código da Matrix
+      else {
+        const darkProg = Math.min(1, (t - 290.0) / 10.0);
+        const skyGrad = c.createLinearGradient(0, 0, 0, FLOOR_Y);
+        skyGrad.addColorStop(0, "#090414");
+        skyGrad.addColorStop(0.55, "#190b33");
+        skyGrad.addColorStop(1, "#2a124d");
+        c.fillStyle = skyGrad;
+        c.fillRect(0, 0, VIRTUAL_W, FLOOR_Y);
+
+        // Cascata de código Matrix verde/roxo ao fundo
+        c.save();
+        c.font = "8px 'Courier New', monospace";
+        c.textAlign = "center";
+        for (let colIdx = 0; colIdx < 22; colIdx++) {
+          const mx = 12 + colIdx * 22;
+          const fallSpeed = 24 + (colIdx % 5) * 9;
+          const baseOff = (t * fallSpeed + colIdx * 19) % (FLOOR_Y + 40);
+          for (let row = 0; row < 12; row++) {
+            const my = Math.round((baseOff - row * 11 + FLOOR_Y + 40) % (FLOOR_Y + 20)) - 10;
+            if (my < 2 || my > FLOOR_Y - 4) continue;
+            const charBit = ((colIdx + row + Math.floor(t * 6)) % 2 === 0) ? "1" : "0";
+            const fade = Math.max(0.08, (1 - row / 12) * (0.35 + darkProg * 0.45));
+            c.fillStyle = row === 0
+              ? `rgba(224, 170, 255, ${fade.toFixed(2)})`
+              : `rgba(72, 202, 120, ${(fade * 0.85).toFixed(2)})`;
+            c.fillText(charBit, mx, my);
+          }
+        }
+        c.restore();
+
+        // Campo verdejante escurecido pela influência da Matrix
+        pxRect(c, 0, FLOOR_Y, VIRTUAL_W, VIRTUAL_H - FLOOR_Y, "#12261e");
+        pxRect(c, 0, FLOOR_Y, VIRTUAL_W, 5, "#1e4635");
+        for (let gx = 6; gx < VIRTUAL_W; gx += 16) {
+          pxRect(c, gx, FLOOR_Y - 2, 2, 3, "#2d6a4f");
+        }
+      }
+
+      drawCutsceneDragonAndRider(c, gc, t);
+    }
+
+    function drawCutsceneDragonAndRider(c, gc, t) {
+      // Só desenha o dragão vermelho a partir de 175s e enquanto não foi desintegrado na traição
+      if (t >= 175.0 && !gc.redDragonDisintegrated) {
+        const dx = Math.round(gc.dragonX);
+        const dy = Math.round(gc.dragonY);
+
+        drawPixelDragon(c, {
+          x: dx,
+          y: dy,
+          facing: 1,
+          wingPhase: gc.wingPhase,
+          bodyDark: "#590d22",
+          bodyMain: "#c9184a",
+          bodyLight: "#ff758f",
+          bellyColor: "#ffbe0b",
+          breathColor: "#ff5400",
+          hp: 100,
+          hpColor: "#ff758f"
+        });
+      }
+
+      const rx = Math.round(gc.riderX);
+      const ry = Math.round(gc.riderY);
+
+      // Feixe de energia roxa sombria e falhas de código envolvendo o prisioneiro durante a transformação (283.2s a 286.5s)
+      if (t >= 283.2 && t < 286.5) {
+        const beamGrad = c.createLinearGradient(0, ry - 54, 0, ry + 4);
+        beamGrad.addColorStop(0, "rgba(157, 78, 221, 0)");
+        beamGrad.addColorStop(0.5, "rgba(199, 125, 255, 0.42)");
+        beamGrad.addColorStop(1, "rgba(60, 9, 108, 0.14)");
+        c.fillStyle = beamGrad;
+        c.fillRect(rx - 16, ry - 54, 32, 58);
+
+        // Barras horizontais de glitch roxo e ciano ao redor do corpo
+        for (let g = 0; g < 6; g++) {
+          const gy = ry - 32 + g * 5 + Math.round(Math.sin(t * 45 + g) * 2);
+          const gw = 14 + ((g * 7 + Math.floor(t * 30)) % 14);
+          const gx = rx - Math.floor(gw * 0.5) + Math.round(Math.cos(t * 50 + g) * 4);
+          pxRect(c, gx, gy, gw, 2, g % 2 === 0 ? "rgba(199, 125, 255, 0.78)" : "rgba(114, 239, 221, 0.65)");
+        }
+      }
+
+      // Traje completo do Bruxo Roxo em pixel art (manto roxo escuro, chapéu pontudo e cajado arcano roxo)
+      if (gc.transformedToMage && t >= 284.0) {
+        // Aura roxa sombria pulsante
+        const auraR = 16 + Math.sin(state.time * 10) * 2;
+        c.save();
+        c.strokeStyle = "rgba(199, 125, 255, 0.45)";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(rx, ry - 15, auraR, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+
+        // Manto roxo escuro
+        pxRect(c, rx - 6, ry - 15, 12, 16, "#240046");
+        pxRect(c, rx - 5, ry - 14, 10, 14, "#3c096c");
+        pxRect(c, rx - 1, ry - 14, 2, 14, "#c77dff");
+
+        // Rosto sombrio com olhos brilhantes roxos/dourados
+        pxRect(c, rx - 4, ry - 20, 8, 5, "#140b1c");
+        pxRect(c, rx - 2, ry - 18, 1, 2, "#ffd166");
+        pxRect(c, rx + 2, ry - 18, 1, 2, "#ffd166");
+
+        // Chapéu pontudo do Bruxo Roxo com faixa dourada
+        pxRect(c, rx - 8, ry - 22, 16, 3, "#240046");
+        pxRect(c, rx - 6, ry - 27, 12, 5, "#3c096c");
+        pxRect(c, rx - 4, ry - 32, 8, 5, "#5a189a");
+        pxRect(c, rx - 2, ry - 36, 4, 4, "#7b2cbf");
+        pxRect(c, rx - 6, ry - 23, 12, 1, "#ffd166");
+
+        // Cajado arcano roxo erguido à esquerda (voltado para o dragão vermelho)
+        const staffX = rx - 10;
+        const staffLift = gc.betrayalBeamActive ? -4 : 0;
+        pxRect(c, staffX, ry - 25 + staffLift, 2, 26 - staffLift, "#4a2c18");
+        const orbGlow = Math.sin(state.time * 14) > 0;
+        pxRect(c, staffX - 2, ry - 30 + staffLift, 6, 6, orbGlow ? "#e0aaff" : "#9d4edd");
+        pxRect(c, staffX - 1, ry - 29 + staffLift, 4, 4, "#ffffff");
+        return;
+      }
+
+      // Prisioneiro antes da transformação na Terra
+      pxRect(c, rx - 4, ry - 24, 9, 9, "#c99e7a");
+      pxRect(c, rx - 5, ry - 26, 11, 3, "#2b2429");
+      pxRect(c, rx - 2, ry - 21, 2, 2, "#141013");
+      pxRect(c, rx + 2, ry - 21, 2, 2, "#141013");
+
+      pxRect(c, rx - 5, ry - 15, 11, 11, "#6d6875");
+      pxRect(c, rx - 4, ry - 14, 9, 9, "#847e8f");
+
+      const legSwing = gc.riderPhase === "run_to_dragon" ? Math.round(Math.sin(state.prisoner.walkPhase) * 3) : 0;
+      pxRect(c, rx - 3 + legSwing, ry - 4, 3, 6, "#3a3d54");
+      pxRect(c, rx + 3 - legSwing, ry - 4, 3, 6, "#4a4e69");
+    }
+
+    function drawWindowAlienButton(c) {
+      const ae = state.alienEvent;
+      if (!ae.visible || state.galaxyCutscene.active || state.galaxyCutscene.completed) return;
+
+      const ax = Math.round(ae.alienX);
+      const ay = Math.round(ae.alienY + Math.sin(state.time * 5) * 1.5);
+
+      if (ae.hovered) {
+        c.strokeStyle = "#ff5964";
+        c.lineWidth = 1;
+        c.strokeRect(ax - 11, ay - 15, 22, 24);
+      }
+
+      pxRect(c, ax - 6, ay - 13, 12, 5, "#5c0b16");
+      pxRect(c, ax - 5, ay - 12, 10, 3, "#b5172b");
+      pxRect(c, ax - 7, ay - 8, 14, 2, "#d90429");
+
+      pxRect(c, ax - 4, ay - 6, 8, 5, "#2b070e");
+      pxRect(c, ax - 2, ay - 5, 1, 2, "#ff758f");
+      pxRect(c, ax + 2, ay - 5, 1, 2, "#ff758f");
+
+      pxRect(c, ax - 7, ay - 1, 14, 9, "#7a0c1d");
+      pxRect(c, ax - 5, ay, 10, 7, "#c1121f");
+      pxRect(c, ax - 2, ay + 1, 4, 5, "#ff4d6d");
+
+      if (ae.beamTimer > 0) {
+        c.save();
+        c.globalAlpha = Math.min(1, ae.beamTimer * 1.4);
+        c.strokeStyle = "#ff4d6d";
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(ax, ay + 8);
+        c.lineTo(240, 142);
+        c.stroke();
+        c.strokeStyle = "#ffe5ec";
+        c.lineWidth = 1;
+        c.stroke();
+        c.restore();
+      }
+    }
+
+    function drawPrisonerAndChair(c) {
+      if (state.galaxyCutscene.active || state.galaxyCutscene.completed) return;
+
+      const p = state.prisoner;
+      if (p.escaped) return;
+
+      const isShocked = p.shockTimer > 0;
+      const shakeX = isShocked ? Math.round((Math.random() - 0.5) * 6) : 0;
+      const shakeY = isShocked ? Math.round((Math.random() - 0.5) * 3) : 0;
+
+      const px = Math.round(p.x + shakeX);
+      const py = Math.round(p.y + shakeY);
+
+      if (!p.fleeing) {
+        const tx = px - 12;
+        const ty = py - 24;
+
+        pxRect(c, tx - 4, ty + 24, 28, 4, "#1c1722");
+        pxRect(c, tx - 2, ty + 22, 24, 3, "#2d2536");
+
+        pxRect(c, tx - 2, ty + 14, 4, 10, "#241d2c");
+        pxRect(c, tx + 18, ty + 14, 4, 10, "#241d2c");
+        pxRect(c, tx + 1, ty + 14, 3, 8, "#241d2c");
+        pxRect(c, tx + 15, ty + 14, 3, 8, "#241d2c");
+
+        pxRect(c, tx - 2, ty + 11, 24, 4, "#3b2f45");
+        pxRect(c, tx - 1, ty + 12, 22, 2, "#544363");
+
+        pxRect(c, tx - 3, ty - 16, 4, 28, "#2b2236");
+        pxRect(c, tx + 19, ty - 16, 4, 28, "#2b2236");
+
+        pxRect(c, tx + 1, ty - 14, 18, 25, "#231c2b");
+        pxRect(c, tx + 3, ty - 12, 14, 21, "#352942");
+
+        pxRect(c, tx - 3, ty - 20, 4, 5, "#6e5c80");
+        pxRect(c, tx + 19, ty - 20, 4, 5, "#6e5c80");
+        pxRect(c, tx + 8, ty - 22, 4, 7, "#826e96");
+        pxRect(c, tx + 1, ty - 18, 18, 3, "#544363");
+
+        pxRect(c, tx - 4, ty + 4, 4, 3, "#4c3d5c");
+        pxRect(c, tx + 20, ty + 4, 4, 3, "#4c3d5c");
+        pxRect(c, tx - 4, ty + 7, 3, 6, "#372c42");
+        pxRect(c, tx + 21, ty + 7, 3, 6, "#372c42");
+
+        c.fillStyle = "#8d99ae";
+        c.fillRect(tx - 4, ty - 14, 2, 16);
+        c.fillRect(tx + 22, ty - 14, 2, 16);
+        c.fillStyle = "#5c677d";
+        c.fillRect(tx - 4, ty - 10, 2, 2);
+        c.fillRect(tx - 4, ty - 4, 2, 2);
+        c.fillRect(tx + 22, ty - 10, 2, 2);
+        c.fillRect(tx + 22, ty - 4, 2, 2);
+      }
+
+      const showSkeleton = isShocked && (Math.floor(p.skeletonBlinkTimer * 18) % 2 === 0);
+
+      if (showSkeleton) {
+        pxRect(c, px - 4, py - 24, 9, 9, "#eef6ff");
+        pxRect(c, px - 2, py - 21, 2, 2, "#090c14");
+        pxRect(c, px + 2, py - 21, 2, 2, "#090c14");
+        pxRect(c, px - 2, py - 17, 5, 2, "#090c14");
+
+        pxRect(c, px - 1, py - 15, 3, 11, "#dce9f7");
+        pxRect(c, px - 5, py - 13, 11, 2, "#eef6ff");
+        pxRect(c, px - 4, py - 10, 9, 2, "#dce9f7");
+        pxRect(c, px - 3, py - 7, 7, 2, "#eef6ff");
+
+        pxRect(c, px - 7, py - 12, 2, 7, "#eef6ff");
+        pxRect(c, px + 6, py - 12, 2, 7, "#eef6ff");
+        pxRect(c, px - 4, py - 4, 2, 7, "#eef6ff");
+        pxRect(c, px + 3, py - 4, 2, 7, "#eef6ff");
+      } else {
+        pxRect(c, px - 4, py - 24, 9, 9, "#c99e7a");
+        pxRect(c, px - 5, py - 26, 11, 3, "#2b2429");
+        pxRect(c, px - 2, py - 21, 2, 2, "#141013");
+        pxRect(c, px + 2, py - 21, 2, 2, "#141013");
+        pxRect(c, px - 1, py - 17, 3, 1, "#593b35");
+
+        pxRect(c, px - 5, py - 15, 11, 11, "#6d6875");
+        pxRect(c, px - 4, py - 14, 9, 9, "#847e8f");
+
+        pxRect(c, px - 7, py - 13, 2, 7, "#b58963");
+        pxRect(c, px + 6, py - 13, 2, 7, "#b58963");
+
+        const swing = p.fleeing ? Math.round(Math.sin(p.walkPhase) * 3) : 0;
+        pxRect(c, px - 3 + swing, py - 4, 3, 6, "#3a3d54");
+        pxRect(c, px + 3 - swing, py - 4, 3, 6, "#4a4e69");
+        pxRect(c, px - 4 + swing, py + 1, 4, 2, "#241d1a");
+        pxRect(c, px + 3 - swing, py + 1, 4, 2, "#241d1a");
+      }
+
+      if (!p.fleeing) {
+        c.fillStyle = "#9aa5b1";
+        c.fillRect(px - 8, py - 11, 17, 2);
+        c.fillRect(px - 6, py - 8, 13, 2);
+        c.fillRect(px - 5, py - 2, 11, 2);
+        c.fillStyle = "#52606d";
+        c.fillRect(px - 6, py - 11, 2, 2);
+        c.fillRect(px + 5, py - 11, 2, 2);
+        c.fillRect(px - 4, py - 8, 2, 2);
+        c.fillRect(px + 3, py - 8, 2, 2);
+        c.fillRect(px - 3, py - 2, 2, 2);
+        c.fillRect(px + 2, py - 2, 2, 2);
+      }
+    }
+
+    function drawLever(c) {
+      if (state.galaxyCutscene.active || state.galaxyCutscene.completed) return;
+
+      const lv = state.lever;
+      const bx = Math.round(lv.x);
+      const by = Math.round(lv.y);
+
+      pxRect(c, bx - 9, by, 18, 6, "#25212e");
+      pxRect(c, bx - 7, by - 2, 14, 3, "#443c52");
+
+      if (lv.hover && !state.wizardEvent.active) {
+        pxRect(c, bx - 10, by - 20, 20, 28, "rgba(230, 184, 76, 0.14)");
+      }
+
+      c.strokeStyle = "#8d99ae";
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(bx, by - 2);
+      if (lv.pulled) {
+        c.lineTo(bx + 9, by - 9);
+      } else {
+        c.lineTo(bx + 6, by - 16);
+      }
+      c.stroke();
+
+      const knobX = lv.pulled ? bx + 10 : bx + 7;
+      const knobY = lv.pulled ? by - 10 : by - 17;
+      pxRect(c, knobX - 3, knobY - 3, 6, 6, "#9e1b2b");
+      pxRect(c, knobX - 2, knobY - 2, 3, 3, "#ff596d");
+    }
+
+    function drawCat(c) {
+      if (state.galaxyCutscene.active || state.galaxyCutscene.completed) return;
+
+      const cat = state.cat;
+      const isShocked = cat.shockTimer > 0;
+      const showSkeleton = isShocked && (Math.floor(cat.skeletonBlinkTimer * 20) % 2 === 0);
+
+      const drawX = Math.round(cat.x);
+      const drawY = Math.round(cat.y - cat.jumpOffset);
+
+      c.fillStyle = "rgba(0, 0, 0, 0.45)";
+      const shadowScale = Math.max(0.35, 1 - cat.jumpOffset / 45);
+      c.fillRect(
+        Math.round(cat.x - 9 * shadowScale),
+        Math.round(cat.y + 1),
+        Math.round(18 * shadowScale),
+        3
+      );
+
+      catScratchCtx.clearRect(0, 0, catScratchCanvas.width, catScratchCanvas.height);
+      const sc = catScratchCtx;
+      const ox = 18;
+      const oy = 18;
+      const step = Math.round(Math.sin(cat.walkPhase) * 2);
+      const puff = cat.puffed ? 2 : 0;
+
+      if (showSkeleton) {
+        pxRect(sc, ox - 6, oy - 5, 12, 5, "#eef6ff");
+        pxRect(sc, ox - 5, oy - 4, 1, 3, "#eef6ff");
+        pxRect(sc, ox - 2, oy - 4, 1, 3, "#eef6ff");
+        pxRect(sc, ox + 1, oy - 4, 1, 3, "#eef6ff");
+        pxRect(sc, ox + 4, oy - 4, 1, 3, "#eef6ff");
+
+        pxRect(sc, ox + 4, oy - 10, 7, 6, "#eef6ff");
+        pxRect(sc, ox + 6, oy - 8, 2, 2, "#090c14");
+        pxRect(sc, ox + 9, oy - 8, 2, 2, "#090c14");
+        pxRect(sc, ox + 5, oy - 12, 2, 2, "#dce9f7");
+        pxRect(sc, ox + 9, oy - 12, 2, 2, "#dce9f7");
+
+        pxRect(sc, ox - 5 + step, oy, 2, 5, "#eef6ff");
+        pxRect(sc, ox + 3 - step, oy, 2, 5, "#eef6ff");
+
+        pxRect(sc, ox - 7, oy - 4, 2, 2, "#dce9f7");
+        pxRect(sc, ox - 9, oy - 6, 2, 2, "#dce9f7");
+        pxRect(sc, ox - 11, oy - 8, 2, 2, "#eef6ff");
+      } else {
+        const bodyCol = isShocked ? "#262238" : "#121017";
+        const hiCol = isShocked ? "#463f66" : "#252130";
+
+        pxRect(sc, ox - 7 - puff, oy - 6 - puff, 13 + puff * 2, 6 + puff, bodyCol);
+        pxRect(sc, ox - 6 - puff, oy - 6 - puff, 11 + puff * 2, 2, hiCol);
+
+        pxRect(sc, ox + 3, oy - 11 - puff, 8, 7, bodyCol);
+        pxRect(sc, ox + 4, oy - 13 - puff, 2, 3, bodyCol);
+        pxRect(sc, ox + 9, oy - 13 - puff, 2, 3, bodyCol);
+        pxRect(sc, ox + 4, oy - 12 - puff, 1, 1, "#5c3a46");
+        pxRect(sc, ox + 9, oy - 12 - puff, 1, 1, "#5c3a46");
+
+        const eyeColor = isShocked ? "#ff5964" : "#b8f241";
+        pxRect(sc, ox + 6, oy - 9 - puff, 2, 2, eyeColor);
+        pxRect(sc, ox + 9, oy - 9 - puff, 2, 2, eyeColor);
+
+        pxRect(sc, ox - 5 + step, oy, 2, 5, bodyCol);
+        pxRect(sc, ox - 2 - step, oy, 2, 5, hiCol);
+        pxRect(sc, ox + 2 - step, oy, 2, 5, bodyCol);
+        pxRect(sc, ox + 4 + step, oy, 2, 5, hiCol);
+
+        const tailLift = isShocked ? -4 : Math.round(Math.sin(cat.walkPhase * 0.7) * 2);
+        pxRect(sc, ox - 9 - puff, oy - 5 + tailLift, 3, 2, bodyCol);
+        pxRect(sc, ox - 11 - puff, oy - 7 + tailLift, 2, 3, bodyCol);
+        pxRect(sc, ox - 12 - puff, oy - 10 + tailLift, 2, 3, hiCol);
+      }
+
+      c.save();
+      if (cat.dir < 0) {
+        c.translate(drawX, drawY);
+        c.scale(-1, 1);
+        c.drawImage(catScratchCanvas, -ox, -oy);
+      } else {
+        c.drawImage(catScratchCanvas, drawX - ox, drawY - oy);
+      }
+      c.restore();
+    }
+
+    function drawPixelDragon(c, opts) {
+      const dx = Math.round(opts.x);
+      const dy = Math.round(opts.y);
+      const facing = opts.facing >= 0 ? 1 : -1;
+      const flap = Math.sin(opts.wingPhase);
+      const wingOffsetY = Math.round(flap * 7);
+
+      c.save();
+      c.translate(dx, dy);
+      c.scale(facing, 1);
+
+      pxRect(c, -22, -2, 6, 3, opts.bodyDark);
+      pxRect(c, -28, -5 - Math.round(flap * 2), 7, 4, opts.bodyMain);
+      pxRect(c, -32, -8 - Math.round(flap * 3), 5, 3, opts.bodyLight);
+
+      pxRect(c, -10, -7, 20, 11, opts.bodyDark);
+      pxRect(c, -9, -6, 18, 9, opts.bodyMain);
+      pxRect(c, -6, 0, 12, 3, opts.bellyColor);
+
+      for (let sx = -7; sx <= 5; sx += 4) {
+        pxRect(c, sx, -8, 2, 2, opts.bodyLight);
+      }
+
+      pxRect(c, -5, -8 - wingOffsetY, 9, 4, opts.bodyLight);
+      pxRect(c, -9, -13 - wingOffsetY, 11, 5, opts.bodyMain);
+      pxRect(c, -13, -16 - wingOffsetY, 8, 4, opts.bodyDark);
+
+      pxRect(c, 8, -11, 6, 7, opts.bodyMain);
+      pxRect(c, 11, -14, 9, 7, opts.bodyMain);
+      pxRect(c, 12, -13, 7, 4, opts.bodyLight);
+      pxRect(c, 12, -17, 2, 3, opts.bellyColor);
+      pxRect(c, 16, -17, 2, 3, opts.bellyColor);
+      pxRect(c, 16, -12, 2, 2, "#ffffff");
+      pxRect(c, 17, -12, 1, 1, "#110d17");
+
+      if (Math.sin(opts.wingPhase * 0.65) > 0.35) {
+        pxRect(c, 20, -10, 4, 2, opts.breathColor);
+        pxRect(c, 24, -11, 4, 4, "#ff9e00");
+        pxRect(c, 28, -10, 3, 2, "#fff3b0");
+      }
+
+      const legSwing = Math.round(flap * 2);
+      pxRect(c, -7 + legSwing, 4, 3, 4, opts.bodyDark);
+      pxRect(c, 4 - legSwing, 4, 3, 4, opts.bodyDark);
+
+      c.restore();
+
+      const barW = 24;
+      const bx = dx - Math.floor(barW / 2);
+      const by = dy - 24;
+      const hpRatio = Math.max(0, Math.min(1, opts.hp / 100));
+      pxRect(c, bx - 1, by - 1, barW + 2, 5, "#09070d");
+      pxRect(c, bx, by, Math.round(barW * hpRatio), 3, opts.hpColor);
+    }
+
+    function drawAlienBattleOverlay(c) {
+      const ae = state.alienEvent;
+      if (!ae.battleActive) return;
+
+      const rdx = Math.round(ae.redDragonX);
+      const rdy = Math.round(ae.redDragonY);
+      const pdx = Math.round(ae.purpleDragonX);
+      const pdy = Math.round(ae.purpleDragonY);
+
+      if (ae.dragonPhase === "transform") {
+        pxRect(c, rdx - 10, rdy - 10, 20, 20, "rgba(255, 77, 109, 0.35)");
+        pxRect(c, pdx - 10, pdy - 10, 20, 20, "rgba(199, 125, 255, 0.35)");
+        pxRect(c, rdx - 6, rdy - 12, 12, 16, "#c1121f");
+        pxRect(c, pdx - 6, pdy - 12, 12, 16, "#3c1642");
+      } else {
+        drawPixelDragon(c, {
+          x: rdx,
+          y: rdy,
+          facing: -1,
+          wingPhase: ae.wingPhase,
+          bodyDark: "#590d22",
+          bodyMain: "#c9184a",
+          bodyLight: "#ff758f",
+          bellyColor: "#ffbe0b",
+          breathColor: "#ff5400",
+          hp: ae.alienHp,
+          hpColor: "#ff4d6d"
+        });
+
+        drawPixelDragon(c, {
+          x: pdx,
+          y: pdy,
+          facing: 1,
+          wingPhase: ae.wingPhase + 1.4,
+          bodyDark: "#240046",
+          bodyMain: "#7b2cbf",
+          bodyLight: "#c77dff",
+          bellyColor: "#ffd166",
+          breathColor: "#72efdd",
+          hp: ae.wizardHp,
+          hpColor: "#c77dff"
+        });
+      }
+    }
+
+    function drawWizardAndPhoenix(c) {
+      const we = state.wizardEvent;
+      if (!we.active) return;
+
+      if (we.phase === "entering" || we.phase === "casting") {
+        const wx = Math.round(we.wizardX);
+        const wy = Math.round(we.wizardY);
+        const bob = we.phase === "entering" ? Math.round(Math.abs(Math.sin(we.walkPhase)) * 2) : 0;
+
+        c.fillStyle = "rgba(0, 0, 0, 0.45)";
+        c.fillRect(wx - 8, wy + 1, 16, 3);
+
+        pxRect(c, wx - 6, wy - 14 - bob, 12, 15, "#2b124c");
+        pxRect(c, wx - 5, wy - 13 - bob, 10, 13, "#461b7a");
+        pxRect(c, wx - 1, wy - 13 - bob, 2, 13, "#c77dff");
+
+        pxRect(c, wx - 4, wy - 19 - bob, 8, 5, "#140b1c");
+        pxRect(c, wx - 2, wy - 17 - bob, 1, 2, "#ffd166");
+        pxRect(c, wx + 2, wy - 17 - bob, 1, 2, "#ffd166");
+
+        pxRect(c, wx - 8, wy - 21 - bob, 16, 3, "#2b124c");
+        pxRect(c, wx - 6, wy - 26 - bob, 12, 5, "#3d1869");
+        pxRect(c, wx - 4, wy - 31 - bob, 8, 5, "#52218c");
+        pxRect(c, wx - 2, wy - 35 - bob, 4, 4, "#7229b8");
+        pxRect(c, wx - 6, wy - 22 - bob, 12, 1, "#ffd166");
+
+        const staffX = wx - 9;
+        pxRect(c, staffX, wy - 24 - bob, 2, 25, "#5c3a21");
+        const orbPulse = Math.sin(state.time * 14) > 0;
+        pxRect(c, staffX - 2, wy - 29 - bob, 6, 6, orbPulse ? "#e0aaff" : "#9d4edd");
+        pxRect(c, staffX - 1, wy - 28 - bob, 4, 4, "#ffffff");
+
+        if (we.phase === "casting") {
+          const r = 14 + Math.sin(state.time * 12) * 3;
+          c.strokeStyle = "rgba(224, 170, 255, 0.65)";
+          c.lineWidth = 1;
+          c.beginPath();
+          c.arc(wx, wy - 14 - bob, r, 0, Math.PI * 2);
+          c.stroke();
+        }
+      } else if (we.phase === "phoenix_flight") {
+        const px = Math.round(we.phoenixX);
+        const py = Math.round(we.phoenixY);
+        const flap = Math.sin(we.phoenixWingPhase);
+        const wingY = Math.round(flap * 8);
+
+        const pGlow = c.createRadialGradient(px, py, 2, px, py, 24);
+        pGlow.addColorStop(0, "rgba(255, 190, 11, 0.55)");
+        pGlow.addColorStop(0.55, "rgba(255, 84, 0, 0.24)");
+        pGlow.addColorStop(1, "rgba(255, 84, 0, 0)");
+        c.fillStyle = pGlow;
+        c.fillRect(px - 26, py - 26, 52, 52);
+
+        pxRect(c, px + 6, py - 2, 7, 3, "#ff5400");
+        pxRect(c, px + 11, py - 5 - Math.round(flap * 2), 7, 3, "#ff9e00");
+        pxRect(c, px + 16, py - 8 - Math.round(flap * 3), 5, 2, "#ffe66d");
+
+        pxRect(c, px - 6, py - 5, 13, 8, "#d90429");
+        pxRect(c, px - 5, py - 4, 11, 6, "#ff5400");
+        pxRect(c, px - 3, py - 2, 7, 3, "#ffbe0b");
+
+        pxRect(c, px - 10, py - 9, 6, 6, "#ff6d00");
+        pxRect(c, px - 13, py - 8, 4, 3, "#ffbe0b");
+        pxRect(c, px - 9, py - 12, 2, 3, "#ffe66d");
+        pxRect(c, px - 6, py - 12, 2, 3, "#ffe66d");
+        pxRect(c, px - 8, py - 8, 1, 1, "#ffffff");
+
+        pxRect(c, px - 3, py - 7 - wingY, 8, 4, "#ff9e00");
+        pxRect(c, px + 1, py - 12 - wingY, 9, 5, "#ff5400");
+        pxRect(c, px + 5, py - 16 - wingY, 7, 4, "#ffe66d");
+      }
+    }
+
+    function drawEffects(c) {
+      for (const bolt of state.bolts) {
+        const alpha = Math.max(0, bolt.life / bolt.maxLife);
+        c.save();
+        c.globalAlpha = alpha;
+        c.strokeStyle = bolt.color;
+        c.lineWidth = 2;
+        c.beginPath();
+        for (const seg of bolt.segments) {
+          c.moveTo(seg.x1, seg.y1);
+          c.lineTo(seg.x2, seg.y2);
+        }
+        c.stroke();
+
+        c.strokeStyle = "#ffffff";
+        c.lineWidth = 1;
+        c.stroke();
+        c.restore();
+      }
+
+      for (const pt of state.particles) {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        c.save();
+        c.globalAlpha = alpha;
+        c.fillStyle = pt.color;
+        c.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+        c.restore();
+      }
+
+      for (const ft of state.floatingTexts) {
+        const alpha = Math.max(0, Math.min(1, ft.life / (ft.maxLife * 0.6)));
+        c.save();
+        c.globalAlpha = alpha;
+        c.font = "bold 9px 'Courier New', monospace";
+        c.textAlign = "center";
+        c.fillStyle = "#09070d";
+        c.fillText(ft.text, Math.round(ft.x) + 1, Math.round(ft.y) + 1);
+        c.fillStyle = ft.color;
+        c.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+        c.restore();
+      }
+
+      if (state.flashAlpha > 0) {
+        c.save();
+        c.globalAlpha = state.flashAlpha;
+        c.fillStyle = "#dff9ff";
+        c.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+        c.restore();
+      }
+    }
+
+    function render() {
+      const sx = canvas.width / VIRTUAL_W;
+      const sy = canvas.height / VIRTUAL_H;
+
+      ctx.save();
+      ctx.scale(sx, sy);
+      ctx.imageSmoothingEnabled = false;
+
+      if (state.screenShake > 0) {
+        const mag = state.screenShake * 14;
+        const dx = (Math.random() - 0.5) * mag;
+        const dy = (Math.random() - 0.5) * mag;
+        ctx.translate(dx, dy);
+      }
+
+      drawDungeonRoom(ctx);
+      drawPrisonerAndChair(ctx);
+      drawLever(ctx);
+      drawCat(ctx);
+      drawAlienBattleOverlay(ctx);
+      drawWizardAndPhoenix(ctx);
+      drawEffects(ctx);
+
+      ctx.restore();
+    }
+
+    function isPointOnLever(vx, vy) {
+      const lv = state.lever;
+      const pad = 16; // Área generosa para toque confortável em telas mobile
+      return (
+        vx >= lv.x - 14 - pad &&
+        vx <= lv.x + 18 + pad &&
+        vy >= lv.y - 26 - pad &&
+        vy <= lv.y + 12 + pad
+      );
+    }
+
+    function isPointOnAlienButton(vx, vy) {
+      const ae = state.alienEvent;
+      if (!ae.visible || state.galaxyCutscene.active || state.galaxyCutscene.completed) return false;
+      const pad = 14;
+      return (
+        vx >= ae.alienX - 12 - pad &&
+        vx <= ae.alienX + 12 + pad &&
+        vy >= ae.alienY - 16 - pad &&
+        vy <= ae.alienY + 12 + pad
+      );
+    }
+
+    canvas.addEventListener("pointermove", (e) => {
+      const pt = clientToVirtual(e.clientX, e.clientY);
+      const lockedByCutscene = state.galaxyCutscene.active || state.galaxyCutscene.completed;
+      const overLever = isPointOnLever(pt.x, pt.y) && !state.wizardEvent.active && !lockedByCutscene;
+      const overSecretWeb = isPointOnSecretCobweb(pt.x, pt.y) && !state.wizardEvent.active && !lockedByCutscene;
+      const overSecretDoor = isPointOnSecretDoor725(pt.x, pt.y) && !state.wizardEvent.active && !lockedByCutscene;
+      const overSecretPixel = isPointOnSecretPixel727(pt.x, pt.y) && !state.wizardEvent.active && !lockedByCutscene;
+      const overAlien = isPointOnAlienButton(pt.x, pt.y) && !state.wizardEvent.active && !lockedByCutscene;
+      state.lever.hover = overLever;
+      state.alienEvent.hovered = overAlien;
+      canvas.style.cursor = (overLever || overSecretWeb || overSecretDoor || overSecretPixel || overAlien) ? "pointer" : "default";
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+      if (state.galaxyCutscene.active || state.galaxyCutscene.completed) return;
+      const pt = clientToVirtual(e.clientX, e.clientY);
+      if (isPointOnAlienButton(pt.x, pt.y) && !state.wizardEvent.active) {
+        startRedWizardSecretAndGalaxyCutscene();
+        return;
+      }
+      if (isPointOnLever(pt.x, pt.y)) {
+        pullLever();
+      } else if (isPointOnSecretPixel727(pt.x, pt.y) && !state.wizardEvent.active) {
+        soundEngine.ensureContext();
+        soundEngine.playLeverClick();
+        state.clicks = 727;
+        state.alienEvent.visible = true;
+        updateCounterUI();
+        triggerPrisonerDialogue();
+      } else if (isPointOnSecretDoor725(pt.x, pt.y) && !state.wizardEvent.active) {
+        soundEngine.ensureContext();
+        soundEngine.playLeverClick();
+        state.clicks = 725;
+        updateCounterUI();
+        triggerPrisonerDialogue();
+      } else if (isPointOnSecretCobweb(pt.x, pt.y) && !state.wizardEvent.active) {
+        soundEngine.ensureContext();
+        soundEngine.playLeverClick();
+        state.clicks = 995;
+        updateCounterUI();
+        triggerPrisonerDialogue();
+      }
+    });
+
+    soundToggleBtn.addEventListener("click", () => {
+      const nextMuted = !soundEngine.muted;
+      soundEngine.setMuted(nextMuted);
+      soundToggleBtn.setAttribute("aria-pressed", String(nextMuted));
+      soundToggleBtn.classList.toggle("muted", nextMuted);
+      soundToggleBtn.textContent = nextMuted ? "🔇 Som: MUDO" : "🔊 Som: LIGADO";
+      if (!nextMuted) {
+        soundEngine.ensureContext();
+        soundEngine.playLeverClick();
+      }
+    });
+
+    cutsceneSpeedBtn.addEventListener("click", () => {
+      const gc = state.galaxyCutscene;
+      if (!gc.active) return;
+      if (gc.timeScale === 1) {
+        gc.timeScale = 2;
+      } else if (gc.timeScale === 2) {
+        gc.timeScale = 5;
+      } else {
+        gc.timeScale = 1;
+      }
+      cutsceneSpeedBtn.textContent = `${gc.timeScale}x`;
+      soundEngine.ensureContext();
+      soundEngine.playLeverClick();
+    });
+
+    cutsceneNextLineBtn.addEventListener("click", () => {
+      soundEngine.ensureContext();
+      advanceDuelDialogueLine();
+    });
+
+    playAgainBtn.addEventListener("click", () => {
+      soundEngine.ensureContext();
+      soundEngine.playLeverClick();
+      resetFullGameFromEndScreen();
+    });
+
+    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("orientationchange", () => {
+      setTimeout(resizeCanvas, 80);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", resizeCanvas);
+    }
+
+    let lastTimestamp = performance.now();
+    function loop(now) {
+      const rawDt = (now - lastTimestamp) / 1000;
+      lastTimestamp = now;
+      const dt = Math.min(0.05, Math.max(0, rawDt));
+
+      update(dt);
+      render();
+
+      requestAnimationFrame(loop);
+    }
+
+    initSceneProps();
+    resizeCanvas();
+    updateCounterUI();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
